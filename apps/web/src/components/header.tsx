@@ -28,7 +28,7 @@ export default function Header() {
       <div className="flex h-18 items-center justify-between px-4 w-full">
         <nav className="flex items-center gap-6">
           <Link to="/" className="flex items-center gap-2">
-            <span className="text-3xl font-bold tracking-tight">🀄️</span>
+            <img src="/handeck-logo.png" alt="HanDeck" className="h-9 w-9" />
           </Link>
 
           <div className="flex items-center gap-1">

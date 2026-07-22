@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@handeck/ui/components/dialog";
+import { Switch } from "@handeck/ui/components/switch";
 import {
   Tooltip,
   TooltipContent,
@@ -41,6 +42,7 @@ export default function GenerateDeckDialog({
   const buildDeck = useMutation(orpc.deck.buildFromTemplate.mutationOptions());
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
+  const [useCache, setUseCache] = useState(true);
   const estimatedCost = getDeckGenerationKuaiCost(wordCount);
 
   async function handleGenerate() {
@@ -113,6 +115,13 @@ export default function GenerateDeckDialog({
               <span className="text-sm font-medium text-muted-foreground">up to</span>
               <KuaiBadge cost={estimatedCost} />
             </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-md border bg-background px-3 py-2.5">
+            <label htmlFor="usar-cache" className="text-sm font-medium">
+              Usar cache
+            </label>
+            <Switch id="usar-cache" size="sm" checked={useCache} onCheckedChange={setUseCache} />
           </div>
         </div>
 

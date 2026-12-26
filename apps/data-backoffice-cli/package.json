@@ -9,7 +9,7 @@
     "seed:hsk-vocab-packs": "bun run seed-hsk-vocab-packs.ts",
     "validate:hsk-vocab-packs": "bun run validate-hsk-vocab-packs.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "effect-tsgo tsrs --noEmit --skipLibCheck"
   },
   "dependencies": {
     "@handeck/api": "workspace:*",
@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@handeck/config": "workspace:*",
-    "@types/bun": "^1.3.14",
+    "@types/bun": "1.5.0",
     "typescript": "catalog:"
   }
 }

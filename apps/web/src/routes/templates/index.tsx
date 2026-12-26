@@ -10,8 +10,8 @@ import { getDeckGenerationKuaiCost } from "@/lib/template-placeholders";
 export const Route = createFileRoute("/templates/")({
   beforeLoad: requireAuth,
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(
-      context.orpc.template.listForCurrentUser.queryOptions(),
+    await context.queryClient.query(
+      context.orpc.template.listForCurrentUser.queryOptions({ staleTime: "static" }),
     );
   },
   component: Templates,

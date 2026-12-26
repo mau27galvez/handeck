@@ -8,7 +8,9 @@ import { requireAuth } from "@/lib/route-auth";
 export const Route = createFileRoute("/decks/")({
   beforeLoad: requireAuth,
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(context.orpc.deck.listForCurrentUser.queryOptions());
+    await context.queryClient.query(
+      context.orpc.deck.listForCurrentUser.queryOptions({ staleTime: "static" }),
+    );
   },
   component: Decks,
 });

@@ -1,6 +1,6 @@
 import { type SqliteBinding } from "./db";
-import { Model } from "./model";
-import { Note } from "./note";
+import type { Model } from "./model";
+import type { Note } from "./note";
 import { type JsonValue, type ValidationContext } from "./types";
 
 type SelectStringStatement = {
@@ -86,7 +86,7 @@ export class Deck {
     }
 
     if (typeof this.name !== "string") {
-      throw new TypeError(`Deck .name must be a string, not ${this.name}.`);
+      throw new TypeError(`Deck .name must be a string, not ${String(this.name)}.`);
     }
 
     const decksRow = selectDecks.get() as { decks: string } | undefined;

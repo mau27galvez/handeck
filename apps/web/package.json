@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
-    "serve": "vite preview",
-    "dev": "vite dev",
+    "build": "bun --bun vite build",
+    "serve": "bun --bun vite preview",
+    "dev": "bun --bun vite dev",
     "vercel:build": "bun run --cwd ../../packages/db db:push && bun run build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "effect-tsgo tsrs --noEmit --skipLibCheck"
   },
   "dependencies": {
     "@better-auth-ui/core": "catalog:",

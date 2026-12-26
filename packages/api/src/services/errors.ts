@@ -38,8 +38,8 @@ export class InsufficientKuaisError extends Schema.TaggedError<
   InsufficientKuaisError,
   { readonly brand: unique symbol }
 >()("InsufficientKuaisError", {
-  required: Schema.Number,
-  balance: Schema.Number,
+  required: Schema.Finite,
+  balance: Schema.Finite,
 }) {
   override get message() {
     return `Not enough Kuais. This generation costs ${this.required} Kuais, but you have ${this.balance}.`;

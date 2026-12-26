@@ -1,6 +1,5 @@
 import { client, orpc } from "@/utils/orpc";
 import { deckGenerationChannel } from "@handeck/api/inngest/channels";
-import type { DeckGenerationProgressPayload } from "@handeck/api/modules/decks/deck-progress";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRealtime } from "inngest/react";
 import { useEffect } from "react";
@@ -13,19 +12,15 @@ type DeckProgressSubscriptionProps = {
 
 export function DeckProgressSubscription({ deckId }: DeckProgressSubscriptionProps) {
   const queryClient = useQueryClient();
-  const { messages, error } = useRealtime({
+  const { messages } = useRealtime({
     channel: deckGenerationChannel(deckId),
     topics: ["progress"] as const,
     token: () => client.deck.getProgressSubscriptionToken({ deckId }),
     historyLimit: 10,
   });
-  const latestProgress = messages.last?.data as DeckGenerationProgressPayload | undefined;
+  const latestProgress = messages.byTopic.progress?.data;
 
   useEffect(() => {
-    if (error) {
-      void queryClient.invalidateQueries(orpc.deck.listForCurrentUser.queryOptions());
-      return;
-    }
     if (!latestProgress) return;
 
     const progress = latestProgress;
@@ -49,8 +44,9 @@ export function DeckProgressSubscription({ deckId }: DeckProgressSubscriptionPro
 
     if (isTerminalStatus) {
       void queryClient.invalidateQueries(queryOptions);
+      void queryClient.invalidateQueries(orpc.billing.getKuaiAccount.queryOptions());
     }
-  }, [error, latestProgress, queryClient]);
+  }, [latestProgress, queryClient]);
 
   return null;
 }

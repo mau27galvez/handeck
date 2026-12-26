@@ -1,99 +1,86 @@
-import { db } from "@handeck/db";
-import { wordsTable } from "@handeck/db/schema";
-import { and, gte, ilike, lt } from "drizzle-orm";
+import { Effect } from "effect";
 
-import type { MixedSearchToken, PinyinSearch } from "../../dictionarySearch";
+import {
+  type MixedSearchToken,
+  parseDictionarySearchQuery,
+  type PinyinSearch,
+} from "../../dictionarySearch";
+import { type Word, WordRepo } from "./word-repo";
 
-export const MAX_SEARCH_RESULTS = 50;
+const MAX_SEARCH_RESULTS = 50;
 const MAX_MIXED_SEARCH_CANDIDATES = 250;
 
-type Word = typeof wordsTable.$inferSelect;
-export type WordSearchResult = Word & {
+type WordSearchResult = Word & {
   searchMatchType: "english" | "mixed" | "pinyin" | "simplified";
 };
 
-export async function searchSimplified(simplifiedPrefix: string, limit: number) {
-  return withSearchMatch(await querySimplifiedPrefix(simplifiedPrefix, limit), "simplified");
-}
+export const searchWords = Effect.fn("searchWords")(function* (input: {
+  query: string;
+  limit?: number;
+}) {
+  const limit = Math.min(
+    Math.max(Math.trunc(input.limit ?? MAX_SEARCH_RESULTS), 1),
+    MAX_SEARCH_RESULTS,
+  );
+  const parsedQuery = parseDictionarySearchQuery(input.query);
 
-export async function searchLatin(
+  switch (parsedQuery.kind) {
+    case "unsupported":
+      return [];
+    case "simplified":
+      return yield* searchSimplified(parsedQuery.value, limit);
+    case "latin":
+      return yield* searchLatin(parsedQuery.pinyin, parsedQuery.englishQuery, limit);
+    case "mixed":
+      return yield* searchMixed(parsedQuery.tokens, limit);
+  }
+});
+
+const searchSimplified = Effect.fnUntraced(function* (simplifiedPrefix: string, limit: number) {
+  const words = yield* WordRepo;
+
+  return withSearchMatch(
+    yield* words.findBySimplifiedPrefix(simplifiedPrefix, limit),
+    "simplified",
+  );
+});
+
+const searchLatin = Effect.fnUntraced(function* (
   pinyin: PinyinSearch | null,
   englishQuery: string,
   limit: number,
 ) {
+  const words = yield* WordRepo;
   const results: WordSearchResult[] = [];
 
   if (pinyin) {
-    appendUnique(results, withSearchMatch(await queryPinyinPrefix(pinyin, limit), "pinyin"), limit);
+    const pinyinResults = yield* words.findByPinyinPrefix(pinyin, limit);
+    appendUnique(results, withSearchMatch(pinyinResults, "pinyin"), limit);
   }
 
   if (results.length < limit) {
-    const englishResults = await db
-      .select()
-      .from(wordsTable)
-      .where(ilike(wordsTable.meaning, `%${englishQuery}%`))
-      .limit(limit);
+    const englishResults = yield* words.findByMeaning(englishQuery, limit);
     appendUnique(results, withSearchMatch(englishResults, "english"), limit);
   }
 
   return results;
-}
+});
 
-export async function searchMixed(tokens: MixedSearchToken[], limit: number) {
+const searchMixed = Effect.fnUntraced(function* (tokens: MixedSearchToken[], limit: number) {
   const firstToken = tokens[0];
-  if (!firstToken) {
-    return [];
-  }
+  if (!firstToken) return [];
 
+  const words = yield* WordRepo;
   const candidates =
     firstToken.kind === "han"
-      ? await querySimplifiedPrefix(firstHanPrefix(tokens), MAX_MIXED_SEARCH_CANDIDATES)
-      : await queryPinyinPrefix(firstToken.value, MAX_MIXED_SEARCH_CANDIDATES);
+      ? yield* words.findBySimplifiedPrefix(firstHanPrefix(tokens), MAX_MIXED_SEARCH_CANDIDATES)
+      : yield* words.findByPinyinPrefix(firstToken.value, MAX_MIXED_SEARCH_CANDIDATES);
 
   return withSearchMatch(
     candidates.filter((entry) => matchesMixedSearch(entry, tokens)).slice(0, limit),
     "mixed",
   );
-}
-
-async function querySimplifiedPrefix(simplifiedPrefix: string, limit: number) {
-  return await db
-    .select()
-    .from(wordsTable)
-    .where(
-      and(
-        gte(wordsTable.simplifiedHanzi, simplifiedPrefix),
-        lt(wordsTable.simplifiedHanzi, `${simplifiedPrefix}\uffff`),
-      ),
-    )
-    .limit(limit);
-}
-
-async function queryPinyinPrefix(pinyin: PinyinSearch, limit: number) {
-  if (pinyin.hasToneNumbers) {
-    return await db
-      .select()
-      .from(wordsTable)
-      .where(
-        and(
-          gte(wordsTable.numberedPinyinSearch, pinyin.numberedPinyinSearch),
-          lt(wordsTable.numberedPinyinSearch, `${pinyin.numberedPinyinSearch}\uffff`),
-        ),
-      )
-      .limit(limit);
-  }
-
-  return await db
-    .select()
-    .from(wordsTable)
-    .where(
-      and(
-        gte(wordsTable.normalizedPinyin, pinyin.normalizedPinyin),
-        lt(wordsTable.normalizedPinyin, `${pinyin.normalizedPinyin}\uffff`),
-      ),
-    )
-    .limit(limit);
-}
+});
 
 function firstHanPrefix(tokens: MixedSearchToken[]) {
   const firstNonHanIndex = tokens.findIndex((token) => token.kind !== "han");

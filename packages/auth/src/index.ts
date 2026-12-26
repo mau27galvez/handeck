@@ -44,7 +44,6 @@ export function createAuth() {
     secret: env.BETTER_AUTH_SECRET,
     baseURL: getAppOrigin(),
     plugins: [
-      tanstackStartCookies(),
       dodopayments({
         client: dodoPayments,
         createCustomerOnSignUp: true,
@@ -58,6 +57,8 @@ export function createAuth() {
           usage(),
         ],
       }),
+      // Better Auth requires this plugin to be last so it sees every cookie.
+      tanstackStartCookies(),
     ],
     advanced: {
       database: {

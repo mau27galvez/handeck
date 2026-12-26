@@ -1,4 +1,4 @@
-import { orpc } from "@/utils/orpc";
+import { client } from "@/utils/orpc";
 import { Badge } from "@handeck/ui/components/badge";
 import { Button } from "@handeck/ui/components/button";
 import {
@@ -9,8 +9,8 @@ import {
   CardContent,
   CardFooter,
 } from "@handeck/ui/components/card";
-import { useMutation } from "@tanstack/react-query";
 import { BookOpen, Calendar, Download } from "lucide-react";
+import { useTransition } from "react";
 import { toast } from "sonner";
 
 export type DeckListItem = {
@@ -32,18 +32,19 @@ function formatCreatedAt(createdAt: Date) {
 
 export default function DeckCard({ deck }: { deck: DeckListItem }) {
   const { templateName, createdAt, status } = deck;
-  const getDownloadUrl = useMutation(orpc.deck.getDownloadUrl.mutationOptions());
+  const [isPreparing, startTransition] = useTransition();
   const isDownloadable = status === "completed";
   const progressPercent = Math.round(deck.progress * 100);
 
-  async function handleDownload() {
-    try {
-      const url = await getDownloadUrl.mutateAsync({ deckId: deck.id });
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to download deck";
-      toast.error(message);
-    }
+  function handleDownload() {
+    startTransition(async () => {
+      try {
+        const url = await client.deck.getDownloadUrl({ deckId: deck.id });
+        window.open(url, "_blank", "noopener,noreferrer");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to download deck");
+      }
+    });
   }
 
   return (
@@ -77,12 +78,12 @@ export default function DeckCard({ deck }: { deck: DeckListItem }) {
           size="sm"
           className="gap-1.5"
           type="button"
-          disabled={!isDownloadable || getDownloadUrl.isPending}
-          aria-busy={getDownloadUrl.isPending}
-          onClick={() => void handleDownload()}
+          disabled={!isDownloadable || isPreparing}
+          aria-busy={isPreparing}
+          onClick={handleDownload}
         >
           <Download className="size-3" />
-          {getDownloadUrl.isPending ? "Preparing..." : isDownloadable ? "Download" : "Not ready"}
+          {isPreparing ? "Preparing..." : isDownloadable ? "Download" : "Not ready"}
         </Button>
       </CardFooter>
     </Card>

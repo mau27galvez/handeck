@@ -17,15 +17,7 @@ import {
   UserPlus2,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import {
-  type ComponentType,
-  isValidElement,
-  type ReactElement,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import type { ComponentType, ReactElement, ReactNode } from "react";
 
 import { Button } from "@handeck/ui/components/button";
 import {
@@ -42,6 +34,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@handeck/ui/components/dropdown-menu";
+import { useHydrated } from "@handeck/ui/hooks/use-hydrated";
 import { cn } from "@handeck/ui/lib/utils";
 import { UserAvatar } from "./user-avatar";
 import { UserView } from "./user-view";
@@ -107,7 +100,7 @@ function renderUserLink(
   Link: ComponentType<{ href: string; children?: ReactNode }>,
   fallbackKey: string,
 ): ReactNode {
-  if (isValidElement(link)) return link;
+  if (!("href" in link)) return link;
 
   const { label, href, icon, variant } = link;
   return (
@@ -120,13 +113,9 @@ function renderUserLink(
 
 function ThemeMenuItems() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const isHydrated = useHydrated();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
+  if (!isHydrated) {
     return (
       <DropdownMenuRadioGroup value="system">
         <DropdownMenuRadioItem value="system" inset>
@@ -198,16 +187,15 @@ export function UserButton({
 
   const emailPasswordEnabled = emailAndPassword?.enabled ?? false;
 
-  const resolvedVisibleOptions = useMemo(() => {
-    return visibleOptionsProp ?? defaultVisibleOptions(!!session, emailPasswordEnabled);
-  }, [visibleOptionsProp, session, emailPasswordEnabled]);
+  const resolvedVisibleOptions =
+    visibleOptionsProp ?? defaultVisibleOptions(!!session, emailPasswordEnabled);
 
   const show = (key: UserButtonVisibleOption) => resolvedVisibleOptions.includes(key);
 
   const showAccount = !hideSettings && show("account") && !!session && !!viewPaths.settings;
 
   const userLinks = links?.flatMap((link, index) => {
-    if (!isValidElement(link)) {
+    if ("href" in link) {
       const visibility = link.visibility ?? "always";
       if (visibility === "authenticated" && !session) return [];
       if (visibility === "unauthenticated" && session) return [];
@@ -218,6 +206,7 @@ export function UserButton({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        aria-label={size === "icon" ? localization.auth.account : undefined}
         className={cn(size === "icon" && "rounded-full", size === "icon" && className)}
       >
         {size === "icon" ? (
@@ -246,7 +235,7 @@ export function UserButton({
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
-        className="w-[--radix-dropdown-menu-trigger-width] min-w-40 max-w-[48svw] md:min-w-56"
+        className="min-w-40 max-w-[48svw] md:min-w-56"
         sideOffset={sideOffset}
         align={align}
       >

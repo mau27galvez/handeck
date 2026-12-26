@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 import {
   isSurnameOnlyDictionaryEntry,
@@ -68,7 +68,7 @@ describe("resolveReferencesToDictionaryWords", () => {
         { simplifiedHanzi: "岸", numberedPinyinSearch: "an4" },
       ]),
     ).toEqual({
-      matchingWords: [candidates[1]],
+      matchingWords: [candidates[1]!],
       missingWords: [],
     });
   });

@@ -1,5 +1,3 @@
-"use client";
-
 import { env, getVercelAppOrigin } from "@handeck/env/web";
 import { useSyncExternalStore } from "react";
 

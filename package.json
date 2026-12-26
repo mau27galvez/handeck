@@ -52,10 +52,6 @@
     "test": "turbo test",
     "check": "bun run lint && bun run fmt --check && bun run typecheck && bun run test"
   },
-  "dependencies": {
-    "dotenv": "catalog:",
-    "zod": "catalog:"
-  },
   "devDependencies": {
     "@handeck/config": "workspace:*",
     "oxfmt": "^0.56.0",

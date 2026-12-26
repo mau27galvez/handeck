@@ -12,14 +12,14 @@ import { getRequest } from "@tanstack/react-start/server";
 import { toast } from "sonner";
 
 export function createQueryClient() {
-  return new QueryClient({
+  const queryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         toast.error(`Error: ${error.message}`, {
           action: {
             label: "retry",
             onClick: () => {
-              query.invalidate();
+              void queryClient.refetchQueries({ queryKey: query.queryKey, exact: true });
             },
           },
         });
@@ -27,6 +27,8 @@ export function createQueryClient() {
     }),
     defaultOptions: { queries: { staleTime: 60 * 1000 } },
   });
+
+  return queryClient;
 }
 
 const getORPCClient = createIsomorphicFn()
@@ -40,12 +42,6 @@ const getORPCClient = createIsomorphicFn()
   .client((): RouterClient<typeof appRouter> => {
     const link = new RPCLink({
       url: `${window.location.origin}${RPC_PATH}`,
-      fetch(url, options) {
-        return fetch(url, {
-          ...options,
-          credentials: "include",
-        });
-      },
     });
 
     return createORPCClient(link);

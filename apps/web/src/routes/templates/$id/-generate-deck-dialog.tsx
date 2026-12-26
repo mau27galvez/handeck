@@ -1,6 +1,6 @@
 import { KuaiBadge } from "@/components/kuai-badge";
 import { getDeckGenerationKuaiCost } from "@/lib/template-placeholders";
-import { orpc } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 import { Button } from "@handeck/ui/components/button";
 import {
   Dialog,
@@ -18,9 +18,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@handeck/ui/components/tooltip";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Hash, Info, Settings } from "lucide-react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { v4 } from "uuid";
 
@@ -39,27 +39,22 @@ export default function GenerateDeckDialog({
   templateName,
   wordCount,
 }: GenerateDeckDialogProps) {
-  const buildDeck = useMutation(orpc.deck.buildFromTemplate.mutationOptions());
+  const [pending, startTransition] = useTransition();
   const queryClient = useQueryClient();
-  const [pending, setPending] = useState(false);
   const [useCache, setUseCache] = useState(true);
   const estimatedCost = getDeckGenerationKuaiCost(wordCount);
 
-  async function handleGenerate() {
-    setPending(true);
-    try {
-      const deckId = v4();
-      await buildDeck.mutateAsync({ deckId, templateId });
-      void queryClient.invalidateQueries(orpc.deck.listForCurrentUser.queryOptions());
-      void queryClient.invalidateQueries(orpc.billing.getKuaiAccount.queryOptions());
-      onOpenChange(false);
-      toast.success(`Started generating deck with template ${templateName}`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to generate deck";
-      toast.error(message);
-    } finally {
-      setPending(false);
-    }
+  function handleGenerate() {
+    startTransition(async () => {
+      try {
+        await client.deck.buildFromTemplate({ deckId: v4(), templateId });
+        void queryClient.invalidateQueries(orpc.deck.listForCurrentUser.queryOptions());
+        toast.success(`Started generating deck with template ${templateName}`);
+        onOpenChange(false);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to generate deck");
+      }
+    });
   }
 
   return (
@@ -139,7 +134,7 @@ export default function GenerateDeckDialog({
             type="button"
             disabled={pending || wordCount === 0}
             aria-busy={pending}
-            onClick={() => void handleGenerate()}
+            onClick={handleGenerate}
           >
             {pending ? "Starting..." : "Generate"}
           </Button>

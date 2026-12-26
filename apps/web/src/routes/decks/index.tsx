@@ -38,17 +38,19 @@ function EmptyDecksCTA() {
   );
 }
 
+function isActiveDeck(deck: DeckListItem) {
+  return deck.status === "queued" || deck.status === "generating";
+}
+
 function Decks() {
   const { orpc } = Route.useRouteContext();
   const { data } = useSuspenseQuery({
     ...orpc.deck.listForCurrentUser.queryOptions(),
-    refetchInterval: 5_000,
+    refetchInterval: (query) => (query.state.data?.some(isActiveDeck) ? 5_000 : false),
   });
   const decks: DeckListItem[] = data;
   const hasDecks = decks.length > 0;
-  const activeDecks = decks.filter(
-    (deck) => deck.status === "queued" || deck.status === "generating",
-  );
+  const activeDecks = decks.filter(isActiveDeck);
 
   return (
     <div className="px-4 pb-12 pt-4 md:px-12 lg:px-24 xl:px-32">

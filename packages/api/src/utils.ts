@@ -1,17 +1,3 @@
-import { db } from "@handeck/db";
-
-export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-export function chunk<T>(items: T[], size: number) {
-  const batches: T[][] = [];
-
-  for (let i = 0; i < items.length; i += size) {
-    batches.push(items.slice(i, i + size));
-  }
-
-  return batches;
-}
-
 const GEMINI_TTS_SAMPLE_RATE = 24_000;
 const GEMINI_TTS_CHANNELS = 1;
 const GEMINI_TTS_BIT_DEPTH = 16;

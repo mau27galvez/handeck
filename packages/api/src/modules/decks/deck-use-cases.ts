@@ -1,30 +1,74 @@
-import { db } from "@handeck/db";
-import { decksTable } from "@handeck/db/schema";
-import { and, eq } from "drizzle-orm";
+import { Effect } from "effect";
 
-export async function getOwnedDeck(deckId: string, userId: string) {
-  const deck = await getOwnedDeckOrNull(deckId, userId);
+import { DeckEvents } from "../../services/deck-events";
+import {
+  DeckStorage,
+  getDeckDownloadFilename,
+  getDeckObjectKey,
+} from "../../services/deck-storage";
+import { ConflictError, NotFoundError } from "../../services/errors";
+import { toDeckGenerationProgressPayload } from "./deck-progress";
+import { DeckRepo } from "./deck-repo";
 
-  if (!deck) throw new Error("Deck not found");
+type OwnedDeck = { deckId: string; userId: string };
+
+const getOwnedDeck = Effect.fn("getOwnedDeck")(function* ({ deckId, userId }: OwnedDeck) {
+  const decks = yield* DeckRepo;
+  const deck = yield* decks.findOwned(deckId, userId);
+
+  if (!deck) return yield* new NotFoundError({ resource: "Deck", id: deckId });
   return deck;
-}
+});
 
-export async function getOwnedDeckOrNull(deckId: string, userId: string) {
-  const deck = await db.query.decksTable.findFirst({
-    where: and(eq(decksTable.id, deckId), eq(decksTable.userId, userId)),
+export const listDecks = Effect.fn("listDecks")(function* (userId: string) {
+  const deckRepo = yield* DeckRepo;
+  const decks = yield* deckRepo.listForUser(userId);
+
+  return decks.map((deck) => {
+    const { progress } = toDeckGenerationProgressPayload({
+      deckId: deck.id,
+      status: deck.status,
+      sentenceBatchTotal: deck.generationJob?.sentenceBatchTotal ?? 0,
+      sentenceBatchCompleted: deck.generationJob?.sentenceBatchCompleted ?? 0,
+      sentenceAudioTotal: deck.generationJob?.sentenceAudioTotal ?? 0,
+      sentenceAudioCompleted: deck.generationJob?.sentenceAudioCompleted ?? 0,
+      wordAudioTotal: deck.generationJob?.wordAudioTotal ?? 0,
+      wordAudioCompleted: deck.generationJob?.wordAudioCompleted ?? 0,
+      error: deck.error,
+      updatedAt: deck.generationJob?.updatedAt ?? deck.updatedAt,
+    });
+
+    return {
+      id: deck.id,
+      templateId: deck.templateId,
+      templateName: deck.template.name,
+      createdAt: deck.createdAt,
+      status: deck.status,
+      error: deck.error,
+      progress,
+    };
   });
+});
 
-  return deck ?? null;
-}
+export const createDeckProgressToken = Effect.fn("createDeckProgressToken")(function* (
+  input: OwnedDeck,
+) {
+  yield* getOwnedDeck(input);
 
-export async function getOwnedDeckWithTemplate(deckId: string, userId: string) {
-  const deck = await db.query.decksTable.findFirst({
-    where: and(eq(decksTable.id, deckId), eq(decksTable.userId, userId)),
-    with: {
-      template: true,
-    },
-  });
+  const events = yield* DeckEvents;
+  return yield* events.createProgressToken(input.deckId);
+});
 
-  if (!deck) throw new Error("Deck not found");
-  return deck;
-}
+export const getDeckDownloadUrl = Effect.fn("getDeckDownloadUrl")(function* (input: OwnedDeck) {
+  const deck = yield* getOwnedDeck(input);
+
+  if (deck.status !== "completed") {
+    return yield* new ConflictError({ message: "Deck is still generating" });
+  }
+
+  const storage = yield* DeckStorage;
+  return yield* storage.getDownloadUrl(
+    getDeckObjectKey(input.userId, deck.id),
+    getDeckDownloadFilename(deck.template.name),
+  );
+});

@@ -1,7 +1,6 @@
 "use client";
 
 import { useAuth } from "@better-auth-ui/react";
-import { useMemo } from "react";
 
 import { cn } from "@handeck/ui/lib/utils";
 import { ProviderButton } from "./provider-button";
@@ -21,17 +20,8 @@ export type SocialLayout = "auto" | "horizontal" | "vertical" | "grid";
 export function ProviderButtons({ socialLayout = "auto" }: ProviderButtonsProps) {
   const { socialProviders } = useAuth();
 
-  const resolvedSocialLayout = useMemo(() => {
-    if (socialLayout === "auto") {
-      if (socialProviders?.length && socialProviders.length >= 4) {
-        return "horizontal";
-      }
-
-      return "vertical";
-    }
-
-    return socialLayout;
-  }, [socialLayout, socialProviders?.length]);
+  const autoLayout = (socialProviders?.length ?? 0) >= 4 ? "horizontal" : "vertical";
+  const resolvedSocialLayout = socialLayout === "auto" ? autoLayout : socialLayout;
 
   return (
     <div

@@ -7,11 +7,12 @@ import {
   useAuthPlugin,
 } from "@better-auth-ui/react";
 import { themePlugin as coreThemePlugin } from "@better-auth-ui/core/plugins";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@handeck/ui/components/card";
 import { Field, FieldContent, FieldGroup, FieldTitle } from "@handeck/ui/components/field";
 import { RadioGroup, RadioGroupItem } from "@handeck/ui/components/radio-group";
+import { useHydrated } from "@handeck/ui/hooks/use-hydrated";
 import { cn } from "@handeck/ui/lib/utils";
 
 export type AppearanceProps = {
@@ -45,8 +46,7 @@ export function Appearance({ className }: AppearanceProps) {
   ) as unknown as ThemePluginContext;
   const { theme, setTheme, themes = [] } = useTheme();
 
-  const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => setIsMounted(true), []);
+  const isHydrated = useHydrated();
 
   const value = theme ?? "system";
 
@@ -60,7 +60,7 @@ export function Appearance({ className }: AppearanceProps) {
           <Field>
             <FieldTitle>{localization.theme}</FieldTitle>
             <FieldContent>
-              {!isMounted ? (
+              {!isHydrated ? (
                 <div className="text-sm text-muted-foreground">…</div>
               ) : (
                 <RadioGroup

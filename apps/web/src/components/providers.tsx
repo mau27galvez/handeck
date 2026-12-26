@@ -1,5 +1,3 @@
-"use client";
-
 import { AuthProvider } from "@handeck/ui/components/auth/auth-provider";
 import { themePlugin } from "@handeck/ui/lib/auth/theme-plugin";
 import type { QueryClient } from "@tanstack/react-query";
@@ -15,14 +13,9 @@ import { orpc } from "@/utils/orpc";
 function BetterAuthLink({
   href,
   to,
-  className,
-  children,
+  ...props
 }: PropsWithChildren<{ className?: string; href: string; to?: string }>) {
-  return (
-    <Link to={to ?? href} className={className}>
-      {children}
-    </Link>
-  );
+  return <Link {...props} to={to ?? href} />;
 }
 
 export function AppProviders({

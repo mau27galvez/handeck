@@ -1,11 +1,14 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc"],
+  "plugins": ["typescript", "unicorn", "oxc", "react"],
   "ignorePatterns": ["apps/web/src/routeTree.gen.ts", ".agents"],
   "categories": {
     "correctness": "error"
   },
-  "rules": {},
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error"
+  },
   "env": {
     "builtin": true
   }

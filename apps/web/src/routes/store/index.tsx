@@ -1,5 +1,3 @@
-"use client";
-
 import { Button } from "@handeck/ui/components/button";
 import {
   Card,
@@ -10,15 +8,17 @@ import {
   CardTitle,
 } from "@handeck/ui/components/card";
 import { Spinner } from "@handeck/ui/components/spinner";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, ExternalLink, History, ReceiptText, Wallet } from "lucide-react";
-import { useState } from "react";
+import { startTransition, useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 
 import { KuaiBadge } from "@/components/kuai-badge";
 import { authClient } from "@/lib/auth-client";
 import { requireAuth } from "@/lib/route-auth";
+import { waitForPageExit } from "@/lib/wait-for-page-exit";
+import { client } from "@/utils/orpc";
 
 const packs = [
   {
@@ -59,50 +59,45 @@ export const Route = createFileRoute("/store/")({
   component: Store,
 });
 
+/** Better Auth's client sends the browser to the checkout itself when the request succeeds. */
+async function redirectToCheckout(slug: PackSlug) {
+  const { data: session, error } = await authClient.dodopayments.checkoutSession({
+    slug,
+    referenceId: crypto.randomUUID(),
+  });
+
+  if (error) throw new Error(error.message || "Unable to start checkout.");
+  if (!session?.url) throw new Error("Dodo did not return a checkout URL.");
+}
+
 function Store() {
   const { orpc } = Route.useRouteContext();
   const { data: kuaiAccount } = useSuspenseQuery(orpc.billing.getKuaiAccount.queryOptions());
-  const createPortalSession = useMutation(
-    orpc.billing.createCustomerPortalSession.mutationOptions(),
-  );
-  const [pendingSlug, setPendingSlug] = useState<PackSlug | null>(null);
-  const [openingPortal, setOpeningPortal] = useState(false);
+  const [pendingSlug, setPendingSlug] = useOptimistic<PackSlug | null>(null);
+  const [openingPortal, startPortalTransition] = useTransition();
 
-  async function startCheckout(slug: PackSlug) {
-    setPendingSlug(slug);
-
-    const { data: session, error } = await authClient.dodopayments.checkoutSession({
-      slug,
-      referenceId: crypto.randomUUID(),
+  function startCheckout(slug: PackSlug) {
+    startTransition(async () => {
+      setPendingSlug(slug);
+      try {
+        await redirectToCheckout(slug);
+        await waitForPageExit();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Unable to start checkout.");
+      }
     });
-
-    if (error) {
-      setPendingSlug(null);
-      toast.error(error.message || "Unable to start checkout.");
-      return;
-    }
-
-    if (!session?.url) {
-      setPendingSlug(null);
-      toast.error("Dodo did not return a checkout URL.");
-      return;
-    }
-
-    window.location.href = session.url;
   }
 
-  async function openCustomerPortal() {
-    setOpeningPortal(true);
-
-    try {
-      const portal = await createPortalSession.mutateAsync(undefined);
-      window.location.href = portal.url;
-    } catch (error) {
-      setOpeningPortal(false);
-      const message =
-        error instanceof Error ? error.message : "Unable to open the customer portal.";
-      toast.error(message);
-    }
+  function openCustomerPortal() {
+    startPortalTransition(async () => {
+      try {
+        const portal = await client.billing.createCustomerPortalSession();
+        window.location.assign(portal.url);
+        await waitForPageExit();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Unable to open the customer portal.");
+      }
+    });
   }
 
   return (

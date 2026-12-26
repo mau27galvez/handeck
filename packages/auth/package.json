@@ -18,9 +18,7 @@
     "@handeck/env": "workspace:*",
     "better-auth": "catalog:",
     "dodopayments": "^2.40.1",
-    "dotenv": "catalog:",
-    "uuid": "catalog:",
-    "zod": "catalog:"
+    "uuid": "catalog:"
   },
   "devDependencies": {
     "@handeck/config": "workspace:*",

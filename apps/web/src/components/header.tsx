@@ -1,7 +1,7 @@
 import { KuaiBadge } from "@/components/kuai-badge";
 import { Route as rootRoute } from "@/routes/__root";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { UserButton } from "@handeck/ui/components/auth/user/user-button";
 import { cn } from "@handeck/ui/lib/utils";
 import { useRouteContext } from "@tanstack/react-router";
@@ -15,13 +15,12 @@ const links = [
 ] as const;
 
 export default function Header() {
-  const { location } = useRouterState();
+  const currentPath = useLocation({ select: (location) => location.pathname });
   const { isAuthenticated, orpc } = useRouteContext({ from: rootRoute.id });
   const { data: kuaiAccount } = useQuery({
     ...orpc.billing.getKuaiAccount.queryOptions(),
     enabled: !!isAuthenticated,
   });
-  const currentPath = location.pathname;
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 md:px-12 lg:px-24 xl:px-32">

@@ -10,62 +10,22 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as TemplatesIndexRouteImport } from './routes/templates/index'
-import { Route as StoreIndexRouteImport } from './routes/store/index'
-import { Route as DictionaryIndexRouteImport } from './routes/dictionary/index'
-import { Route as DecksIndexRouteImport } from './routes/decks/index'
-import { Route as AuthIndexRouteImport } from './routes/auth/index'
-import { Route as StoreSuccessRouteImport } from './routes/store/success'
-import { Route as SettingsPathRouteImport } from './routes/settings/$path'
-import { Route as AuthPathRouteImport } from './routes/auth/$path'
 import { Route as ApiInngestRouteImport } from './routes/api/inngest'
-import { Route as TemplatesIdIndexRouteImport } from './routes/templates/$id/index'
-import { Route as ApiRpcSplatRouteImport } from './routes/api/rpc/$'
+import { Route as AuthIndexRouteImport } from './routes/auth/index'
+import { Route as AuthPathRouteImport } from './routes/auth/$path'
+import { Route as DecksIndexRouteImport } from './routes/decks/index'
+import { Route as DictionaryIndexRouteImport } from './routes/dictionary/index'
+import { Route as SettingsPathRouteImport } from './routes/settings/$path'
+import { Route as StoreIndexRouteImport } from './routes/store/index'
+import { Route as StoreSuccessRouteImport } from './routes/store/success'
+import { Route as TemplatesIndexRouteImport } from './routes/templates/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiRpcSplatRouteImport } from './routes/api/rpc/$'
+import { Route as TemplatesIdIndexRouteImport } from './routes/templates/$id/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TemplatesIndexRoute = TemplatesIndexRouteImport.update({
-  id: '/templates/',
-  path: '/templates/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StoreIndexRoute = StoreIndexRouteImport.update({
-  id: '/store/',
-  path: '/store/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DictionaryIndexRoute = DictionaryIndexRouteImport.update({
-  id: '/dictionary/',
-  path: '/dictionary/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DecksIndexRoute = DecksIndexRouteImport.update({
-  id: '/decks/',
-  path: '/decks/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthIndexRoute = AuthIndexRouteImport.update({
-  id: '/auth/',
-  path: '/auth/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StoreSuccessRoute = StoreSuccessRouteImport.update({
-  id: '/store/success',
-  path: '/store/success',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsPathRoute = SettingsPathRouteImport.update({
-  id: '/settings/$path',
-  path: '/settings/$path',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthPathRoute = AuthPathRouteImport.update({
-  id: '/auth/$path',
-  path: '/auth/$path',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiInngestRoute = ApiInngestRouteImport.update({
@@ -73,9 +33,49 @@ const ApiInngestRoute = ApiInngestRouteImport.update({
   path: '/api/inngest',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TemplatesIdIndexRoute = TemplatesIdIndexRouteImport.update({
-  id: '/templates/$id/',
-  path: '/templates/$id/',
+const AuthIndexRoute = AuthIndexRouteImport.update({
+  id: '/auth/',
+  path: '/auth/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthPathRoute = AuthPathRouteImport.update({
+  id: '/auth/$path',
+  path: '/auth/$path',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DecksIndexRoute = DecksIndexRouteImport.update({
+  id: '/decks/',
+  path: '/decks/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DictionaryIndexRoute = DictionaryIndexRouteImport.update({
+  id: '/dictionary/',
+  path: '/dictionary/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsPathRoute = SettingsPathRouteImport.update({
+  id: '/settings/$path',
+  path: '/settings/$path',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoreIndexRoute = StoreIndexRouteImport.update({
+  id: '/store/',
+  path: '/store/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoreSuccessRoute = StoreSuccessRouteImport.update({
+  id: '/store/success',
+  path: '/store/success',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TemplatesIndexRoute = TemplatesIndexRouteImport.update({
+  id: '/templates/',
+  path: '/templates/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
@@ -83,9 +83,9 @@ const ApiRpcSplatRoute = ApiRpcSplatRouteImport.update({
   path: '/api/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
+const TemplatesIdIndexRoute = TemplatesIdIndexRouteImport.update({
+  id: '/templates/$id/',
+  path: '/templates/$id/',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -208,32 +208,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/templates/': {
-      id: '/templates/'
-      path: '/templates'
-      fullPath: '/templates/'
-      preLoaderRoute: typeof TemplatesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/store/': {
-      id: '/store/'
-      path: '/store'
-      fullPath: '/store/'
-      preLoaderRoute: typeof StoreIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dictionary/': {
-      id: '/dictionary/'
-      path: '/dictionary'
-      fullPath: '/dictionary/'
-      preLoaderRoute: typeof DictionaryIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/decks/': {
-      id: '/decks/'
-      path: '/decks'
-      fullPath: '/decks/'
-      preLoaderRoute: typeof DecksIndexRouteImport
+    '/api/inngest': {
+      id: '/api/inngest'
+      path: '/api/inngest'
+      fullPath: '/api/inngest'
+      preLoaderRoute: typeof ApiInngestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/': {
@@ -243,11 +222,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/store/success': {
-      id: '/store/success'
-      path: '/store/success'
-      fullPath: '/store/success'
-      preLoaderRoute: typeof StoreSuccessRouteImport
+    '/auth/$path': {
+      id: '/auth/$path'
+      path: '/auth/$path'
+      fullPath: '/auth/$path'
+      preLoaderRoute: typeof AuthPathRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/decks/': {
+      id: '/decks/'
+      path: '/decks'
+      fullPath: '/decks/'
+      preLoaderRoute: typeof DecksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dictionary/': {
+      id: '/dictionary/'
+      path: '/dictionary'
+      fullPath: '/dictionary/'
+      preLoaderRoute: typeof DictionaryIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/$path': {
@@ -257,25 +250,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsPathRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/$path': {
-      id: '/auth/$path'
-      path: '/auth/$path'
-      fullPath: '/auth/$path'
-      preLoaderRoute: typeof AuthPathRouteImport
+    '/store/': {
+      id: '/store/'
+      path: '/store'
+      fullPath: '/store/'
+      preLoaderRoute: typeof StoreIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/inngest': {
-      id: '/api/inngest'
-      path: '/api/inngest'
-      fullPath: '/api/inngest'
-      preLoaderRoute: typeof ApiInngestRouteImport
+    '/store/success': {
+      id: '/store/success'
+      path: '/store/success'
+      fullPath: '/store/success'
+      preLoaderRoute: typeof StoreSuccessRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/templates/$id/': {
-      id: '/templates/$id/'
-      path: '/templates/$id'
-      fullPath: '/templates/$id/'
-      preLoaderRoute: typeof TemplatesIdIndexRouteImport
+    '/templates/': {
+      id: '/templates/'
+      path: '/templates'
+      fullPath: '/templates/'
+      preLoaderRoute: typeof TemplatesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/rpc/$': {
@@ -285,11 +285,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
+    '/templates/$id/': {
+      id: '/templates/$id/'
+      path: '/templates/$id'
+      fullPath: '/templates/$id/'
+      preLoaderRoute: typeof TemplatesIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
   }

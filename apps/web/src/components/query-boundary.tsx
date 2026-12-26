@@ -1,6 +1,6 @@
 import { Button } from "@handeck/ui/components/button";
 import { useQueryErrorResetBoundary } from "@tanstack/react-query";
-import { CatchBoundary } from "@tanstack/react-router";
+import { CatchBoundary, type ErrorComponentProps } from "@tanstack/react-router";
 import { type ReactNode, Suspense } from "react";
 
 /**
@@ -23,12 +23,14 @@ export function QueryBoundary({
   );
 }
 
-function QueryError({ error, reset }: { error: Error; reset: () => void }) {
+function QueryError({ error, reset }: ErrorComponentProps) {
   const queryErrors = useQueryErrorResetBoundary();
 
   return (
     <div role="alert" className="flex flex-col items-center gap-2 px-2 py-6 text-center">
-      <p className="text-sm text-muted-foreground">{error.message}</p>
+      <p className="text-sm text-muted-foreground">
+        {error instanceof Error ? error.message : "Something went wrong"}
+      </p>
       <Button
         type="button"
         variant="outline"

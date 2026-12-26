@@ -3,7 +3,6 @@
 import { useAuthPlugin } from "@better-auth-ui/react";
 import { themePlugin as coreThemePlugin } from "@better-auth-ui/core/plugins";
 import { Monitor, Moon, Palette, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
 
 import {
   DropdownMenuRadioGroup,
@@ -12,6 +11,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@handeck/ui/components/dropdown-menu";
+import { useHydrated } from "@handeck/ui/hooks/use-hydrated";
 
 type ThemePluginContext = {
   useTheme: () => {
@@ -35,10 +35,9 @@ export function ThemeToggleItem() {
     coreThemePlugin,
   ) as unknown as ThemePluginContext;
   const { theme, setTheme, themes = [] } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const isHydrated = useHydrated();
 
-  const value = mounted ? (theme ?? "system") : "system";
+  const value = isHydrated ? (theme ?? "system") : "system";
 
   return (
     <DropdownMenuSub>

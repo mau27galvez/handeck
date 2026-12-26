@@ -30,15 +30,16 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 });
 
 async function handle({ request }: { request: Request }) {
+  const context = await createContext({ req: request });
   const rpcResult = await rpcHandler.handle(request, {
     prefix: RPC_PATH,
-    context: await createContext({ req: request }),
+    context,
   });
   if (rpcResult.response) return rpcResult.response;
 
   const apiResult = await apiHandler.handle(request, {
     prefix: RPC_API_REFERENCE_PATH,
-    context: await createContext({ req: request }),
+    context,
   });
   if (apiResult.response) return apiResult.response;
 

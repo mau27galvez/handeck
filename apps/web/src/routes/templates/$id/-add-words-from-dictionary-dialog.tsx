@@ -3,9 +3,10 @@ import {
   type DictionaryEntry,
 } from "@/components/dictionary/dictionary-entry-row";
 import { DictionarySearchInput } from "@/components/dictionary/dictionary-search-input";
+import { DictionarySearchResults } from "@/components/dictionary/dictionary-search-results";
 import { useDictionarySearch } from "@/components/dictionary/use-dictionary-search";
 import { wordIdentityKey } from "@/lib/dictionary-search";
-import { orpc } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 import { Button } from "@handeck/ui/components/button";
 import { Checkbox } from "@handeck/ui/components/checkbox";
 import {
@@ -18,8 +19,8 @@ import {
   DialogTitle,
 } from "@handeck/ui/components/dialog";
 import { cn } from "@handeck/ui/lib/utils";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 type AddWordsFromDictionaryDialogProps = {
@@ -80,25 +81,30 @@ function SelectableDictionaryEntryRow({
   );
 }
 
+function showAddedToast(added: number) {
+  if (added === 0) {
+    toast.info("Selected words are already in this template");
+    return;
+  }
+  toast.success(`Added ${added === 1 ? "1 word" : `${added} words`} to template`);
+}
+
 export default function AddWordsFromDictionaryDialog({
   open,
   onOpenChange,
   templateId,
   existingWordKeys,
 }: AddWordsFromDictionaryDialogProps) {
-  const { search, setSearch, clearSearch, searchQuery, entries, isSearching } =
-    useDictionarySearch();
+  const { search, setSearch, clearSearch, searchQuery, isStale } = useDictionarySearch();
   const queryClient = useQueryClient();
-  const addWordsToTemplate = useMutation(orpc.template.addWordsToTemplate.mutationOptions());
+  const [pending, startTransition] = useTransition();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    if (!open) {
-      setSelectedIds(new Set());
-      setSearch("");
-    }
-  }, [open, setSearch]);
+  function resetAfterClose(isOpen: boolean) {
+    if (isOpen) return;
+    setSelectedIds(new Set());
+    clearSearch();
+  }
 
   function toggleSelection(wordId: string) {
     setSelectedIds((prev) => {
@@ -112,42 +118,27 @@ export default function AddWordsFromDictionaryDialog({
     });
   }
 
-  async function handleAddWords() {
-    if (selectedIds.size === 0) return;
+  function handleAddWords() {
+    startTransition(async () => {
+      try {
+        const { added } = await client.template.addWordsToTemplate({
+          templateId,
+          wordIds: [...selectedIds],
+        });
 
-    const wordIds = [...selectedIds];
-
-    setPending(true);
-    try {
-      const result = await addWordsToTemplate.mutateAsync({ templateId, wordIds });
-
-      if (result.added > 0) {
-        void queryClient.invalidateQueries(
-          orpc.template.getWords.queryOptions({ input: { templateId } }),
-        );
-        void queryClient.invalidateQueries(orpc.template.listForCurrentUser.queryOptions());
+        void queryClient.invalidateQueries({ queryKey: orpc.template.key() });
+        showAddedToast(added);
+        onOpenChange(false);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to add words");
       }
-
-      const addedLabel = result.added === 1 ? "1 word" : `${result.added} words`;
-      if (result.added > 0) {
-        toast.success(`Added ${addedLabel} to template`);
-      } else {
-        toast.info("Selected words are already in this template");
-      }
-
-      onOpenChange(false);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to add words";
-      toast.error(message);
-    } finally {
-      setPending(false);
-    }
+    });
   }
 
   const selectedCount = selectedIds.size;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={resetAfterClose}>
       <DialogContent
         className="flex max-h-[min(85vh,900px)] w-full max-w-[min(960px,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 max-lg:h-[min(90vh,900px)] sm:max-w-[min(960px,calc(100%-2rem))]"
         showCloseButton={!pending}
@@ -169,38 +160,22 @@ export default function AddWordsFromDictionaryDialog({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-          {searchQuery.length <= 0 ? (
-            <p className="py-12 text-center text-sm text-muted-foreground sm:text-base">
-              Start typing to search the dictionary...
-            </p>
-          ) : isSearching ? (
-            <p className="py-12 text-center text-sm text-muted-foreground sm:text-base">
-              Searching dictionary...
-            </p>
-          ) : entries && entries.length > 0 ? (
-            <div className="rounded-lg border border-border bg-card">
-              {entries.map((entry) => {
-                const identityKey = wordIdentityKey(entry.simplifiedHanzi, entry.normalizedPinyin);
-                const alreadyAdded = existingWordKeys.has(identityKey);
-                const selected = selectedIds.has(entry.id);
-
-                return (
-                  <SelectableDictionaryEntryRow
-                    key={entry.id}
-                    entry={entry}
-                    searchQuery={searchQuery}
-                    selected={selected}
-                    disabled={alreadyAdded}
-                    onToggle={() => toggleSelection(entry.id)}
-                  />
-                );
-              })}
-            </div>
-          ) : (
-            <p className="py-12 text-center text-sm text-muted-foreground sm:text-base">
-              No entries match your search.
-            </p>
-          )}
+          <DictionarySearchResults
+            searchQuery={searchQuery}
+            isStale={isStale}
+            renderEntry={(entry) => (
+              <SelectableDictionaryEntryRow
+                key={entry.id}
+                entry={entry}
+                searchQuery={searchQuery}
+                selected={selectedIds.has(entry.id)}
+                disabled={existingWordKeys.has(
+                  wordIdentityKey(entry.simplifiedHanzi, entry.normalizedPinyin),
+                )}
+                onToggle={() => toggleSelection(entry.id)}
+              />
+            )}
+          />
         </div>
 
         <DialogFooter className="shrink-0 border-t px-6 py-4">
@@ -211,7 +186,7 @@ export default function AddWordsFromDictionaryDialog({
             type="button"
             disabled={pending || selectedCount === 0}
             aria-busy={pending}
-            onClick={() => void handleAddWords()}
+            onClick={handleAddWords}
           >
             {pending
               ? "Adding…"

@@ -1,46 +1,93 @@
-import { db } from "@handeck/db";
-import { wordsTable } from "@handeck/db/schema";
 import { env } from "@handeck/env/server";
-import { eq, inArray } from "drizzle-orm";
+import { Effect } from "effect";
+import { v4 } from "uuid";
+
+import {
+  ImportTokenError,
+  InvariantViolation,
+  NotFoundError,
+  ValidationError,
+} from "../../services/errors";
+import { type Word, WordRepo } from "./word-repo";
 
 export const MAX_IMPORT_BATCH_SIZE = 500;
+const DEFAULT_CLEAR_BATCH_SIZE = 200;
 
-export async function getWord(wordId: string) {
-  const word = await getWordOrNull(wordId);
+type ImportedWord = Omit<Word, "id" | "audioUrl" | "createdAt" | "updatedAt">;
 
-  if (!word) throw new Error("Word not found");
+export const getWord = Effect.fn("getWord")(function* (wordId: string) {
+  const words = yield* WordRepo;
+  const word = yield* words.findById(wordId);
+
+  if (!word) return yield* new NotFoundError({ resource: "Word", id: wordId });
   return word;
-}
+});
 
-export async function getWordOrNull(wordId: string) {
-  const word = await db.query.wordsTable.findFirst({
-    where: eq(wordsTable.id, wordId),
-  });
+export const ensureWordsExist = Effect.fn("ensureWordsExist")(function* (uniqueWordIds: string[]) {
+  const words = yield* WordRepo;
+  const found = yield* words.countByIds(uniqueWordIds);
 
-  return word ?? null;
-}
-
-export async function getWordsByIds(wordIds: string[]) {
-  const uniqueWordIds = [...new Set(wordIds)];
-  const words = await db.query.wordsTable.findMany({
-    where: inArray(wordsTable.id, uniqueWordIds),
-  });
-
-  if (words.length !== uniqueWordIds.length) {
-    throw new Error("Word not found");
+  if (found !== uniqueWordIds.length) {
+    return yield* new NotFoundError({ resource: "Word", id: uniqueWordIds.join(",") });
   }
+});
 
-  return words;
-}
-
-export function validateImportToken(importToken: string) {
+export const validateImportToken = Effect.fnUntraced(function* (importToken: string) {
   const expectedToken = env.CEDICT_IMPORT_TOKEN;
 
   if (!expectedToken) {
-    throw new Error("Set CEDICT_IMPORT_TOKEN before importing CEDICT.");
+    return yield* Effect.die(
+      new InvariantViolation({ message: "Set CEDICT_IMPORT_TOKEN before importing CEDICT." }),
+    );
   }
 
   if (importToken !== expectedToken) {
-    throw new Error("Invalid CEDICT import token.");
+    return yield* new ImportTokenError({ message: "Invalid CEDICT import token." });
   }
-}
+});
+
+export const importWords = Effect.fn("importWords")(function* (input: {
+  importToken: string;
+  entries: ImportedWord[];
+}) {
+  yield* validateImportToken(input.importToken);
+
+  if (input.entries.length > MAX_IMPORT_BATCH_SIZE) {
+    return yield* new ValidationError({
+      field: "entries",
+      message: `Import batches cannot contain more than ${MAX_IMPORT_BATCH_SIZE} entries.`,
+    });
+  }
+
+  if (input.entries.length > 0) {
+    const now = new Date();
+    const words = yield* WordRepo;
+    yield* words.insertMany(
+      input.entries.map((entry) => ({
+        id: v4(),
+        ...entry,
+        audioUrl: null,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+  }
+
+  return { inserted: input.entries.length };
+});
+
+export const clearWords = Effect.fn("clearWords")(function* (input: {
+  importToken: string;
+  limit?: number;
+}) {
+  yield* validateImportToken(input.importToken);
+
+  const limit = Math.min(
+    Math.max(Math.trunc(input.limit ?? DEFAULT_CLEAR_BATCH_SIZE), 1),
+    MAX_IMPORT_BATCH_SIZE,
+  );
+  const words = yield* WordRepo;
+  const deleted = yield* words.deleteSome(limit);
+
+  return { deleted, isDone: deleted < limit };
+});

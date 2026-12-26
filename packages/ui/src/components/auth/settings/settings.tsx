@@ -1,6 +1,5 @@
 import type { SettingsView } from "@better-auth-ui/core";
 import { useAuth, useAuthenticate } from "@better-auth-ui/react";
-import { useMemo } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@handeck/ui/components/tabs";
 import { cn } from "@handeck/ui/lib/utils";
@@ -32,16 +31,11 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     throw new Error("[Better Auth UI] Either `view` or `path` must be provided");
   }
 
-  const settingsPathViews = useMemo(
-    () =>
-      Object.fromEntries(Object.entries(viewPaths.settings).map(([k, v]) => [v, k])) as Record<
-        string,
-        SettingsView
-      >,
-    [viewPaths.settings],
-  );
-
-  const currentView = view || (path ? settingsPathViews[path] : undefined);
+  const currentView =
+    view ??
+    (Object.keys(viewPaths.settings) as SettingsView[]).find(
+      (key) => viewPaths.settings[key] === path,
+    );
 
   return (
     <Tabs value={currentView} className={cn("w-full gap-4 md:gap-6", className)}>
@@ -49,6 +43,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
         <TabsList aria-label={localization.settings.settings}>
           <TabsTrigger
             value="account"
+            nativeButton={false}
             render={<Link href={`${basePaths.settings}/${viewPaths.settings.account}`} />}
           >
             {localization.settings.account}
@@ -56,6 +51,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
 
           <TabsTrigger
             value="security"
+            nativeButton={false}
             render={<Link href={`${basePaths.settings}/${viewPaths.settings.security}`} />}
           >
             {localization.settings.security}

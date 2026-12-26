@@ -33,9 +33,12 @@ export class Package {
     try {
       const db = openPackageDatabase(dbPath);
       try {
+        // Without a transaction, SQLite commits every note and card to disk on its own.
+        db.exec("BEGIN");
         this.writeToDb(db, timestamp, count(Math.trunc(timestamp * 1000)), {
           validation: options.validation ?? "warn",
         });
+        db.exec("COMMIT");
       } finally {
         db.close();
       }

@@ -1,12 +1,10 @@
-"use client";
-
-import { useRouterState } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import type { PropsWithChildren } from "react";
 
 import Header from "./header";
 
 export function RootShell({ children }: PropsWithChildren) {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pathname = useLocation({ select: (location) => location.pathname });
   const showHeader = !pathname.startsWith("/auth");
 
   return (

@@ -1,5 +1,6 @@
 import { DictionaryEntryRow } from "@/components/dictionary/dictionary-entry-row";
 import { DictionarySearchInput } from "@/components/dictionary/dictionary-search-input";
+import { DictionarySearchResults } from "@/components/dictionary/dictionary-search-results";
 import { useDictionarySearch } from "@/components/dictionary/use-dictionary-search";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -32,37 +33,21 @@ function DictionaryHeader({
 }
 
 function Dictionary() {
-  const { search, setSearch, clearSearch, searchQuery, entries, isSearching } =
-    useDictionarySearch();
+  const { search, setSearch, clearSearch, searchQuery, isStale } = useDictionarySearch();
 
   return (
     <div className="px-4 pb-12 pt-4 md:px-12 lg:px-24 xl:px-32">
       <DictionaryHeader search={search} onClear={clearSearch} onSearchChange={setSearch} />
-      {searchQuery.length <= 0 ? (
-        <div className="mx-auto w-full max-w-3xl">
-          <p className="py-8 text-center text-sm text-muted-foreground sm:text-base">
-            Start typing to search the dictionary...
-          </p>
-        </div>
-      ) : (
-        <div className="mx-auto w-full max-w-3xl">
-          {isSearching ? (
-            <p className="py-8 text-center text-sm text-muted-foreground sm:text-base">
-              Searching dictionary...
-            </p>
-          ) : !entries || entries.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground sm:text-base">
-              No entries match your search.
-            </p>
-          ) : (
-            <div className="rounded-lg border border-border bg-card px-3 sm:px-5">
-              {entries.map((entry) => (
-                <DictionaryEntryRow key={entry.id} entry={entry} searchQuery={searchQuery} />
-              ))}
-            </div>
+      <div className="mx-auto w-full max-w-3xl">
+        <DictionarySearchResults
+          searchQuery={searchQuery}
+          isStale={isStale}
+          className="px-3 sm:px-5"
+          renderEntry={(entry) => (
+            <DictionaryEntryRow key={entry.id} entry={entry} searchQuery={searchQuery} />
           )}
-        </div>
-      )}
+        />
+      </div>
     </div>
   );
 }

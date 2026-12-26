@@ -33,12 +33,42 @@ Prefer **type inference**. Do not add explicit function return types unless they
 
 Let TypeScript infer return types for components, helpers, oRPC handlers, and internal functions.
 
+## React: Actions, Suspense and React Compiler
+
+The web app uses React 19.2.
+
+- Read data with `useSuspenseQuery`. Load what the page needs in the route `loader`. Wrap anything that loads later, such as a dialog's list, in `QueryBoundary`.
+- Change data in an Action: `useTransition`, or `<form action>` with `useFormStatus`. Call `client.*` inside it and catch the error to show a toast. Do not keep your own `pending` state.
+- Use `useOptimistic` when the result is predictable. Await `invalidateQueries` before the Action ends, or the old value flashes. The update must carry the new value, never "flip the current one", because React applies it again to the refetched data.
+- React Compiler memoizes components, so do not add `useMemo`, `useCallback` or `memo`. It skips a component that has a conditional or a `throw` inside `try`. Move that code to a function outside the component.
+- Use `useEffect` only to synchronize with something outside React. Reset dialog state in `onOpenChangeComplete`, and read browser-only values with `useHydrated`.
+- Pass `ref` as a prop. Do not use `forwardRef`.
+
+## Server code: Effect
+
+Domain logic in `packages/api` uses [Effect](https://effect.website) 4.
+
+```
+packages/api/src/
+  modules/{module}/{module}-router.ts      oRPC procedures: Zod input, then runApi(useCase)
+  modules/{module}/{module}-use-cases.ts   domain logic, one Effect.fn per use case
+  modules/{module}/{module}-repo.ts        Drizzle queries
+  services/                                database, providers, errors and the runtime
+```
+
+- Fail with the tagged errors in `services/errors.ts`. `services/runtime.ts` maps them to `ORPCError`s. Use `Effect.die(new InvariantViolation(...))` for states the code should never produce.
+- Query through the `Database` service, never through `db`. Name each query `Repo.method`. Group writes with `withTransaction`: every query inside it joins the transaction.
+- Wrap each external SDK in a service that fails with `ProviderError`, and add its layer to `services/runtime.ts`.
+- Run use cases with `runApi` in oRPC handlers and `runStep` inside Inngest's `step.run`. Do not rename existing step ids without a reason, because a run in progress loses the results saved under the old id.
+
+Better Auth keeps the Promise `db`, because its Drizzle adapter needs it.
+
 ## Format code after every change
 
 After editing files, **always format** before finishing:
 
 ```bash
-bun run format
+bun run fmt
 ```
 
 To verify formatting, lint, types, and tests together:

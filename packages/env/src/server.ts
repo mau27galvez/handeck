@@ -25,7 +25,7 @@ export const env = createEnv({
       }),
     S3_REGION: z.string().min(1),
     S3_ENDPOINT: z.url().optional(),
-    S3_FORCE_PATH_STYLE: z.coerce.boolean().optional().default(false),
+    S3_FORCE_PATH_STYLE: z.stringbool().default(false),
     AWS_ACCESS_KEY_ID: z.string().min(1),
     AWS_SECRET_ACCESS_KEY: z.string().min(1),
     GEMINI_API_KEY: z.string().min(1),

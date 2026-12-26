@@ -24,10 +24,8 @@
   },
   "dependencies": {
     "@handeck/env": "workspace:*",
-    "dotenv": "catalog:",
     "drizzle-orm": "catalog:",
-    "postgres": "^3.4.9",
-    "zod": "catalog:"
+    "postgres": "^3.4.9"
   },
   "devDependencies": {
     "@handeck/config": "workspace:*",

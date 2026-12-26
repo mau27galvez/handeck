@@ -2,26 +2,26 @@ import { env } from "@handeck/env/server";
 import { NonRetriableError } from "inngest";
 import { z } from "zod";
 import {
-  ensureAndPersistSentenceAudio,
-  ensureAndPersistWordAudio,
-  finalizeDeckGeneration,
-  generateAndPersistSentenceBatch,
+  debitDeckGeneration,
   getDeckGenerationProgress,
   getDeckStatus,
   getNextDeckGenerationAction,
-  getSentenceAudioEvents,
-  getSentenceAudioWindowSettlement,
-  getSentenceBatchEvents,
-  getSentenceWindowSettlement,
-  getWordAudioEvents,
-  getWordAudioWindowSettlement,
+  listSentenceAudios,
+  listSentenceBatches,
+  listWordAudios,
+  markDeckGenerationCompleted,
   markDeckGenerationFailed,
-  markSentenceAudioFailed,
   markDeckGenerationStarted,
+  markSentenceAudioFailed,
   markSentenceBatchFailed,
   markWordAudioFailed,
-} from "../buildDeckFromTemplate";
+  packageDeck,
+  processSentenceAudio,
+  processSentenceBatch,
+  processWordAudio,
+} from "../modules/deck-generation/deck-generation-use-cases";
 import { toDeckGenerationProgressPayload } from "../modules/decks/deck-progress";
+import { runStep } from "../services/runtime";
 import { deckGenerationChannel } from "./channels";
 import {
   DECK_GENERATE_REQUESTED_EVENT,
@@ -111,9 +111,11 @@ export const generateDeck = inngest.createFunction(
     ],
     onFailure: async ({ error, event, step }) => {
       const { deckId } = deckCoordinatorEventSchema.parse(event.data.event.data);
-      await step.run("mark-deck-generation-failed", () => markDeckGenerationFailed(deckId, error));
+      await step.run("mark-deck-generation-failed", () =>
+        runStep(markDeckGenerationFailed(deckId, error)),
+      );
       const progress = await step.run("load-failed-deck-generation-progress", () =>
-        getDeckGenerationProgress(deckId),
+        runStep(getDeckGenerationProgress(deckId)),
       );
       await step.realtime.publish(
         "publish-failed-deck-generation-progress",
@@ -125,15 +127,17 @@ export const generateDeck = inngest.createFunction(
   async ({ event, step }) => {
     const { deckId } = deckCoordinatorEventSchema.parse(event.data);
 
-    const status = await step.run("load-deck-status", () => getDeckStatus(deckId));
+    const status = await step.run("load-deck-status", () => runStep(getDeckStatus(deckId)));
     if (status === "completed" || status === "failed") {
       return;
     }
 
     if (status === "queued") {
-      await step.run("mark-deck-generation-started", () => markDeckGenerationStarted(deckId));
+      await step.run("mark-deck-generation-started", () =>
+        runStep(markDeckGenerationStarted(deckId)),
+      );
       const progress = await step.run("load-started-deck-generation-progress", () =>
-        getDeckGenerationProgress(deckId),
+        runStep(getDeckGenerationProgress(deckId)),
       );
       await step.realtime.publish(
         "publish-started-deck-generation-progress",
@@ -143,7 +147,7 @@ export const generateDeck = inngest.createFunction(
     }
 
     const action = await step.run("load-next-deck-generation-action", () =>
-      getNextDeckGenerationAction(deckId),
+      runStep(getNextDeckGenerationAction(deckId)),
     );
 
     if (action.type === "fail") {
@@ -151,9 +155,14 @@ export const generateDeck = inngest.createFunction(
     }
 
     if (action.type === "finalize") {
-      await step.run("finalize-deck-package", () => finalizeDeckGeneration(deckId));
+      // Separate steps, so a retry after the debit does not package or debit again.
+      const cost = await step.run("package-deck", () => runStep(packageDeck(deckId)));
+      await step.run("debit-deck-generation", () => runStep(debitDeckGeneration(deckId, cost)));
+      await step.run("mark-deck-generation-completed", () =>
+        runStep(markDeckGenerationCompleted(deckId)),
+      );
       const progress = await step.run("load-completed-deck-generation-progress", () =>
-        getDeckGenerationProgress(deckId),
+        runStep(getDeckGenerationProgress(deckId)),
       );
       await step.realtime.publish(
         "publish-completed-deck-generation-progress",
@@ -180,11 +189,13 @@ export const generateDeck = inngest.createFunction(
       const batches = await step.run(
         `load-sentence-window-${action.windowStart}-${action.windowEnd}`,
         () =>
-          getSentenceBatchEvents({
-            deckId,
-            start: action.windowStart,
-            limit: action.windowEnd - action.windowStart,
-          }),
+          runStep(
+            listSentenceBatches({
+              deckId,
+              windowStart: action.windowStart,
+              windowEnd: action.windowEnd,
+            }),
+          ),
       );
 
       await step.sendEvent(
@@ -208,11 +219,13 @@ export const generateDeck = inngest.createFunction(
       const sentenceAudios = await step.run(
         `load-sentence-audio-window-${action.windowStart}-${action.windowEnd}`,
         () =>
-          getSentenceAudioEvents({
-            deckId,
-            start: action.windowStart,
-            limit: action.windowEnd - action.windowStart,
-          }),
+          runStep(
+            listSentenceAudios({
+              deckId,
+              windowStart: action.windowStart,
+              windowEnd: action.windowEnd,
+            }),
+          ),
       );
 
       await step.sendEvent(
@@ -236,11 +249,13 @@ export const generateDeck = inngest.createFunction(
       const wordAudios = await step.run(
         `load-word-audio-window-${action.windowStart}-${action.windowEnd}`,
         () =>
-          getWordAudioEvents({
-            deckId,
-            start: action.windowStart,
-            limit: action.windowEnd - action.windowStart,
-          }),
+          runStep(
+            listWordAudios({
+              deckId,
+              windowStart: action.windowStart,
+              windowEnd: action.windowEnd,
+            }),
+          ),
       );
 
       await step.sendEvent(
@@ -302,14 +317,10 @@ export const generateSentenceBatch = inngest.createFunction(
     onFailure: async ({ error, event, step }) => {
       const data = sentenceBatchEventSchema.parse(event.data.event.data);
       await step.run("mark-sentence-batch-failed", () =>
-        markSentenceBatchFailed({
-          deckId: data.deckId,
-          batchIndex: data.batchIndex,
-          error,
-        }),
+        runStep(markSentenceBatchFailed(data, error)),
       );
       const progress = await step.run("load-failed-sentence-batch-progress", () =>
-        getDeckGenerationProgress(data.deckId),
+        runStep(getDeckGenerationProgress(data.deckId)),
       );
       await step.realtime.publish(
         `publish-failed-sentence-batch-progress-${data.batchIndex}`,
@@ -334,16 +345,9 @@ export const generateSentenceBatch = inngest.createFunction(
   },
   async ({ event, step }) => {
     const data = sentenceBatchEventSchema.parse(event.data);
-    const result = await step.run("generate-and-persist-sentence-batch", async () => {
-      const progress = await generateAndPersistSentenceBatch(data);
-      const settlement = await getSentenceWindowSettlement(
-        data.deckId,
-        data.windowStart,
-        data.windowEnd,
-      );
-
-      return { progress, settlement };
-    });
+    const result = await step.run("generate-and-persist-sentence-batch", () =>
+      runStep(processSentenceBatch(data)),
+    );
     await step.realtime.publish(
       `publish-sentence-batch-progress-${data.batchIndex}`,
       deckGenerationChannel(data.deckId).progress,
@@ -374,14 +378,10 @@ export const ensureSentenceAudio = inngest.createFunction(
     onFailure: async ({ error, event, step }) => {
       const data = sentenceAudioEventSchema.parse(event.data.event.data);
       await step.run("mark-sentence-audio-failed", () =>
-        markSentenceAudioFailed({
-          deckId: data.deckId,
-          sentenceId: data.sentenceId,
-          error,
-        }),
+        runStep(markSentenceAudioFailed(data, error)),
       );
       const progress = await step.run("load-failed-sentence-audio-progress", () =>
-        getDeckGenerationProgress(data.deckId),
+        runStep(getDeckGenerationProgress(data.deckId)),
       );
       await step.realtime.publish(
         `publish-failed-sentence-audio-progress-${data.sentenceId}`,
@@ -406,16 +406,9 @@ export const ensureSentenceAudio = inngest.createFunction(
   },
   async ({ event, step }) => {
     const data = sentenceAudioEventSchema.parse(event.data);
-    const result = await step.run("ensure-and-persist-sentence-audio", async () => {
-      const progress = await ensureAndPersistSentenceAudio(data);
-      const settlement = await getSentenceAudioWindowSettlement(
-        data.deckId,
-        data.windowStart,
-        data.windowEnd,
-      );
-
-      return { progress, settlement };
-    });
+    const result = await step.run("ensure-and-persist-sentence-audio", () =>
+      runStep(processSentenceAudio(data)),
+    );
     await step.realtime.publish(
       `publish-sentence-audio-progress-${data.sentenceId}`,
       deckGenerationChannel(data.deckId).progress,
@@ -445,15 +438,9 @@ export const ensureWordAudio = inngest.createFunction(
     triggers: [{ event: DECK_WORD_AUDIO_ENSURE_EVENT }],
     onFailure: async ({ error, event, step }) => {
       const data = wordAudioEventSchema.parse(event.data.event.data);
-      await step.run("mark-word-audio-failed", () =>
-        markWordAudioFailed({
-          deckId: data.deckId,
-          wordId: data.wordId,
-          error,
-        }),
-      );
+      await step.run("mark-word-audio-failed", () => runStep(markWordAudioFailed(data, error)));
       const progress = await step.run("load-failed-word-audio-progress", () =>
-        getDeckGenerationProgress(data.deckId),
+        runStep(getDeckGenerationProgress(data.deckId)),
       );
       await step.realtime.publish(
         `publish-failed-word-audio-progress-${data.wordId}`,
@@ -478,16 +465,9 @@ export const ensureWordAudio = inngest.createFunction(
   },
   async ({ event, step }) => {
     const data = wordAudioEventSchema.parse(event.data);
-    const result = await step.run("ensure-and-persist-word-audio", async () => {
-      const progress = await ensureAndPersistWordAudio(data);
-      const settlement = await getWordAudioWindowSettlement(
-        data.deckId,
-        data.windowStart,
-        data.windowEnd,
-      );
-
-      return { progress, settlement };
-    });
+    const result = await step.run("ensure-and-persist-word-audio", () =>
+      runStep(processWordAudio(data)),
+    );
     await step.realtime.publish(
       `publish-word-audio-progress-${data.wordId}`,
       deckGenerationChannel(data.deckId).progress,

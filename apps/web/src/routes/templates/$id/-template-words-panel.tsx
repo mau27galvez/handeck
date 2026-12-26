@@ -1,6 +1,6 @@
 import { TEMPLATE_WORDS_PANEL_ID } from "@/lib/template-placeholders";
 import type { DictionaryEntry } from "@/components/dictionary/dictionary-entry-row";
-import { orpc } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 import { Button } from "@handeck/ui/components/button";
 import {
   Card,
@@ -10,16 +10,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@handeck/ui/components/card";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Plus, Package, Sparkles, X } from "lucide-react";
-import { useState } from "react";
+import { startTransition, useOptimistic } from "react";
 import { toast } from "sonner";
 
 type TemplateWord = DictionaryEntry;
 
 type TemplateWordsPanelProps = {
   templateId: string;
-  words: TemplateWord[] | null | undefined;
   onAddWords: () => void;
   onImportPack: () => void;
   onGenerate: () => void;
@@ -27,38 +26,28 @@ type TemplateWordsPanelProps = {
 
 export default function TemplateWordsPanel({
   templateId,
-  words,
   onAddWords,
   onImportPack,
   onGenerate,
 }: TemplateWordsPanelProps) {
   const queryClient = useQueryClient();
-  const removeWordsFromTemplate = useMutation(
-    orpc.template.removeWordsFromTemplate.mutationOptions(),
+  const { data } = useSuspenseQuery(orpc.template.getWords.queryOptions({ input: { templateId } }));
+  const [words, removeOptimistically] = useOptimistic(data, (current, wordId: string) =>
+    current.filter((word) => word.id !== wordId),
   );
-  const [removingWordId, setRemovingWordId] = useState<string | null>(null);
-  const isLoading = words === undefined;
-  const wordList = words ?? [];
-  const isEmpty = !isLoading && wordList.length === 0;
 
-  async function handleRemoveWord(word: TemplateWord) {
-    setRemovingWordId(word.id);
-    try {
-      await removeWordsFromTemplate.mutateAsync({
-        templateId,
-        wordIds: [word.id],
-      });
-      void queryClient.invalidateQueries(
-        orpc.template.getWords.queryOptions({ input: { templateId } }),
-      );
-      void queryClient.invalidateQueries(orpc.template.listForCurrentUser.queryOptions());
-      toast.success(`Removed ${word.simplifiedHanzi} from template`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to remove word";
-      toast.error(message);
-    } finally {
-      setRemovingWordId(null);
-    }
+  function removeWord(word: TemplateWord) {
+    startTransition(async () => {
+      removeOptimistically(word.id);
+      try {
+        await client.template.removeWordsFromTemplate({ templateId, wordIds: [word.id] });
+        toast.success(`Removed ${word.simplifiedHanzi} from template`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to remove word");
+      }
+      // Awaited so the word stays hidden until the refetched list no longer has it.
+      await queryClient.invalidateQueries({ queryKey: orpc.template.key() });
+    });
   }
 
   return (
@@ -91,9 +80,7 @@ export default function TemplateWordsPanel({
         </div>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-2 pt-4">
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading words…</p>
-        ) : isEmpty ? (
+        {words.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
             <p className="text-sm text-muted-foreground">No words in this template yet.</p>
             <Button
@@ -110,7 +97,7 @@ export default function TemplateWordsPanel({
         ) : (
           <>
             <ul className="min-h-0 flex-1 overflow-y-auto divide-y rounded-md border">
-              {wordList.map((word) => (
+              {words.map((word) => (
                 <li key={word.id} className="flex items-start justify-between gap-2 px-3 py-2">
                   <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
@@ -125,10 +112,8 @@ export default function TemplateWordsPanel({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    disabled={removingWordId != null}
-                    aria-busy={removingWordId === word.id}
                     aria-label={`Remove ${word.simplifiedHanzi} from template`}
-                    onClick={() => void handleRemoveWord(word)}
+                    onClick={() => removeWord(word)}
                   >
                     <X className="size-4" />
                   </Button>
@@ -140,7 +125,7 @@ export default function TemplateWordsPanel({
       </CardContent>
       <CardFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t">
         <p className="text-xs text-muted-foreground">
-          {wordList.length} {wordList.length === 1 ? "word" : "words"}
+          {words.length} {words.length === 1 ? "word" : "words"}
         </p>
         <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={onGenerate}>
           <Sparkles className="size-4" />

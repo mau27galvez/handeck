@@ -1,100 +1,102 @@
-import { ORPCError } from "@orpc/server";
+import DodoPayments from "dodopayments";
+import { Effect } from "effect";
 
-import { dodoPayments } from "@handeck/auth";
-import { env } from "@handeck/env/server";
+import { InsufficientKuaisError } from "../../services/errors";
+import { KuaiAccounts } from "../../services/kuai-accounts";
 
-export function parseCreditAmount(amount: string | null | undefined) {
-  const value = Number(amount ?? 0);
-  return Number.isFinite(value) ? value : 0;
-}
+type User = { email: string; name: string };
 
-export async function getCurrentDodoCustomer(email: string) {
-  const customers = await dodoPayments.customers.list({
-    email,
-    page_size: 1,
-  });
+export const createCustomerPortalSession = Effect.fn("createCustomerPortalSession")(
+  function* (input: { user: User; returnUrl: string }) {
+    const accounts = yield* KuaiAccounts;
+    const customer = yield* accounts.getOrCreateCustomer(input.user);
+    const session = yield* accounts.createPortalSession(customer.customer_id, input.returnUrl);
 
-  return customers.items[0] ?? null;
-}
+    return { url: session.link };
+  },
+);
 
-export async function getOrCreateDodoCustomer({ email, name }: { email: string; name: string }) {
-  const customer = await getCurrentDodoCustomer(email);
+export const getKuaiAccount = Effect.fn("getKuaiAccount")(function* (email: string) {
+  const accounts = yield* KuaiAccounts;
+  const customer = yield* accounts.findCustomer(email);
 
-  if (customer) return customer;
-
-  return dodoPayments.customers.create({
-    email,
-    name,
-  });
-}
-
-export async function getKuaiBalance(customerId: string) {
-  const entitlements = await dodoPayments.customers.listCreditEntitlements(customerId);
-  const kuaiEntitlement = entitlements.items.find(
-    (entitlement) =>
-      entitlement.credit_entitlement_id === env.DODO_PAYMENTS_KUAI_CREDIT_ENTITLEMENT_ID,
-  );
-
-  if (!kuaiEntitlement) {
+  if (!customer) {
     return {
-      balance: 0,
-      overage: 0,
-      unit: "Kuais",
+      customer: null,
+      balance: { balance: 0, overage: 0, unit: "Kuais" },
+      ledger: [],
+      payments: [],
     };
   }
 
+  const { balance, ledger, payments } = yield* Effect.all(
+    {
+      balance: accounts.getBalance(customer.customer_id),
+      // The store page is still useful without the ledger.
+      ledger: accounts.listLedger(customer.customer_id).pipe(
+        Effect.tapError((error) => Effect.logWarning("Could not load the Kuai ledger", error)),
+        Effect.catchTag("ProviderError", () => Effect.succeed([])),
+      ),
+      payments: accounts.listPayments(customer.customer_id),
+    },
+    { concurrency: "unbounded" },
+  );
+
   return {
-    balance: parseCreditAmount(kuaiEntitlement.balance),
-    overage: parseCreditAmount(kuaiEntitlement.overage),
-    unit: kuaiEntitlement.unit,
+    customer: { id: customer.customer_id, email: customer.email, name: customer.name },
+    balance,
+    ledger,
+    payments,
   };
-}
+});
 
-export async function assertEnoughKuais({
-  amount,
-  userEmail,
-  userName,
-}: {
+const ensureBalance = Effect.fnUntraced(function* (customerId: string, amount: number) {
+  const accounts = yield* KuaiAccounts;
+  const { balance } = yield* accounts.getBalance(customerId);
+
+  if (balance < amount) return yield* new InsufficientKuaisError({ required: amount, balance });
+});
+
+export const assertEnoughKuais = Effect.fn("assertEnoughKuais")(function* (input: {
   amount: number;
-  userEmail: string;
-  userName: string;
+  user: User;
 }) {
-  if (amount <= 0) return await getOrCreateDodoCustomer({ email: userEmail, name: userName });
+  const accounts = yield* KuaiAccounts;
+  const customer = yield* accounts.getOrCreateCustomer(input.user);
 
-  const customer = await getOrCreateDodoCustomer({ email: userEmail, name: userName });
-  const balance = await getKuaiBalance(customer.customer_id);
+  yield* ensureBalance(customer.customer_id, input.amount);
+});
 
-  if (balance.balance < amount) {
-    throw new ORPCError("PAYMENT_REQUIRED", {
-      message: `Not enough Kuais. This generation costs ${amount} Kuais, but you have ${balance.balance}.`,
-    });
-  }
-
-  return customer;
-}
-
-export async function debitKuais({
-  amount,
-  idempotencyKey,
-  reason,
-  userEmail,
-  userName,
-}: {
+/**
+ * Safe to retry with the same key. It does not check the balance first, because after a
+ * successful debit a retry would compare the amount with the balance that is left.
+ */
+export const debitKuais = Effect.fn("debitKuais")(function* (input: {
   amount: number;
   idempotencyKey: string;
   reason: string;
-  userEmail: string;
-  userName: string;
+  user: User;
 }) {
-  if (amount <= 0) return;
+  if (input.amount <= 0) return;
 
-  const customer = await assertEnoughKuais({ amount, userEmail, userName });
+  const accounts = yield* KuaiAccounts;
+  const customer = yield* accounts.getOrCreateCustomer(input.user);
 
-  await dodoPayments.creditEntitlements.balances.createLedgerEntry(customer.customer_id, {
-    credit_entitlement_id: env.DODO_PAYMENTS_KUAI_CREDIT_ENTITLEMENT_ID,
-    amount: String(amount),
-    entry_type: "debit",
-    reason,
-    idempotency_key: idempotencyKey,
-  });
-}
+  yield* accounts
+    .debit({
+      amount: input.amount,
+      customerId: customer.customer_id,
+      idempotencyKey: input.idempotencyKey,
+      reason: input.reason,
+    })
+    .pipe(
+      Effect.catchIf(
+        (error) => error.cause instanceof DodoPayments.BadRequestError,
+        // Dodo answers 400 when the balance is too low. Prefer our own message for that.
+        (error) =>
+          ensureBalance(customer.customer_id, input.amount).pipe(
+            Effect.andThen(Effect.fail(error)),
+          ),
+      ),
+    );
+});

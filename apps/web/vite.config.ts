@@ -1,11 +1,9 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import viteReact from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
+import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { nitro } from "nitro/vite";
-
-// We may need to add other aws sdk packages
-const awsSdkExternals = ["@aws-sdk/client-s3"];
 
 export default defineConfig({
   server: {
@@ -15,20 +13,16 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
-  ssr: {
-    external: awsSdkExternals,
-  },
   plugins: [
     tailwindcss(),
     tanstackStart(),
-    // We add `react` to fix an issue with Vercel bundle. We may be able to remove this in the future.
+    // Vercel only gets what is in the build output. Nitro bundles every dependency into it, except
+    // these, which it copies to the output's `node_modules` because they fail when bundled.
     nitro({
       preset: "vercel",
-      traceDeps: ["react"],
-      rolldownConfig: {
-        external: awsSdkExternals,
-      },
+      traceDeps: ["react", "tslib"],
     }),
     viteReact(),
+    babel({ presets: [reactCompilerPreset()] }),
   ],
 });

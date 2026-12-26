@@ -1,10 +1,11 @@
 import { wordIdentityKey } from "@/lib/dictionary-search";
 import { requireAuth } from "@/lib/route-auth";
 import { Button } from "@handeck/ui/components/button";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { ORPCError } from "@orpc/client";
+import { createFileRoute, Link, Navigate, notFound } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import AddWordsFromDictionaryDialog from "./-add-words-from-dictionary-dialog";
 import DeleteTemplateDialog from "./-delete-template-dialog";
 import GenerateDeckDialog from "./-generate-deck-dialog";
@@ -15,17 +16,17 @@ import TemplateWordsPanel from "./-template-words-panel";
 export const Route = createFileRoute("/templates/$id/")({
   beforeLoad: requireAuth,
   loader: async ({ context, params }) => {
+    const input = { templateId: params.id };
     let template;
     try {
-      template = await context.queryClient.ensureQueryData(
-        context.orpc.template.getById.queryOptions({
-          input: {
-            templateId: params.id,
-          },
-        }),
-      );
+      [template] = await Promise.all([
+        context.queryClient.ensureQueryData(context.orpc.template.getById.queryOptions({ input })),
+        context.queryClient.ensureQueryData(context.orpc.template.getWords.queryOptions({ input })),
+      ]);
     } catch (error) {
-      if (error instanceof Error) throw notFound();
+      if (error instanceof ORPCError && ["BAD_REQUEST", "NOT_FOUND"].includes(error.code)) {
+        throw notFound();
+      }
       throw error;
     }
     if (template == null) throw notFound();
@@ -35,42 +36,23 @@ export const Route = createFileRoute("/templates/$id/")({
 });
 
 function TemplateDetail() {
-  const navigate = useNavigate();
   const { orpc } = Route.useRouteContext();
   const { templateId } = Route.useLoaderData();
-  const { data: template } = useQuery(
-    orpc.template.getById.queryOptions({ input: { templateId } }),
-  );
-  const { data: words } = useQuery(orpc.template.getWords.queryOptions({ input: { templateId } }));
+  const input = { templateId };
+  const { data: template } = useSuspenseQuery(orpc.template.getById.queryOptions({ input }));
+  const { data: words } = useSuspenseQuery(orpc.template.getWords.queryOptions({ input }));
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [addWordsOpen, setAddWordsOpen] = useState(false);
   const [importPackOpen, setImportPackOpen] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
 
-  const existingWordKeys = useMemo(() => {
-    if (!words) return new Set<string>();
-    return new Set(
-      words.map((word) => wordIdentityKey(word.simplifiedHanzi, word.normalizedPinyin)),
-    );
-  }, [words]);
-
-  useEffect(() => {
-    if (template === null) {
-      void navigate({ to: "/templates", replace: true });
-    }
-  }, [template, navigate]);
-
-  if (template === undefined) {
-    return (
-      <div className="flex h-full min-h-0 flex-col px-4 pb-12 pt-4 md:px-12 lg:px-24 xl:px-32">
-        <p className="text-sm text-muted-foreground">Loading template…</p>
-      </div>
-    );
-  }
-
   if (template === null) {
-    return null;
+    return <Navigate to="/templates" replace />;
   }
+
+  const existingWordKeys = new Set(
+    words.map((word) => wordIdentityKey(word.simplifiedHanzi, word.normalizedPinyin)),
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col px-4 pb-12 pt-4 md:px-12 lg:px-24 xl:px-32">
@@ -97,7 +79,6 @@ function TemplateDetail() {
         <TemplateEmptyPanel />
         <TemplateWordsPanel
           templateId={templateId}
-          words={words}
           onAddWords={() => setAddWordsOpen(true)}
           onImportPack={() => setImportPackOpen(true)}
           onGenerate={() => setGenerateOpen(true)}
@@ -126,7 +107,7 @@ function TemplateDetail() {
         onOpenChange={setGenerateOpen}
         templateId={templateId}
         templateName={template.name}
-        wordCount={words?.length ?? 0}
+        wordCount={words.length}
       />
     </div>
   );

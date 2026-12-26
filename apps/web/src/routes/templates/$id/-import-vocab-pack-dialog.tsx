@@ -1,4 +1,5 @@
-import { orpc } from "@/utils/orpc";
+import { QueryBoundary } from "@/components/query-boundary";
+import { client, orpc } from "@/utils/orpc";
 import { Button } from "@handeck/ui/components/button";
 import { Checkbox } from "@handeck/ui/components/checkbox";
 import {
@@ -11,9 +12,9 @@ import {
   DialogTitle,
 } from "@handeck/ui/components/dialog";
 import { cn } from "@handeck/ui/lib/utils";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Package } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 type ImportVocabPackDialogProps = {
@@ -78,80 +79,95 @@ function SelectableVocabPackRow({
   );
 }
 
+function VocabPackList({
+  selectedPacks,
+  onToggle,
+}: {
+  selectedPacks: VocabPackListItem[];
+  onToggle: (pack: VocabPackListItem) => void;
+}) {
+  const { data: packs } = useSuspenseQuery(orpc.vocabPack.list.queryOptions());
+
+  if (packs.length === 0) {
+    return (
+      <p className="py-12 text-center text-sm text-muted-foreground">
+        No vocab packs are available yet.
+      </p>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-border bg-card">
+      {packs.map((pack) => (
+        <SelectableVocabPackRow
+          key={pack.id}
+          pack={pack}
+          selected={selectedPacks.some(({ id }) => id === pack.id)}
+          onToggle={() => onToggle(pack)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function showImportedToast(
+  { added, requestedInsertsCount }: { added: number; requestedInsertsCount: number },
+  packCount: number,
+) {
+  if (added > 0) {
+    const words = added === 1 ? "1 word" : `${added} words`;
+    toast.success(`Imported ${words} from vocab ${packCount === 1 ? "pack" : "packs"}`);
+  } else if (requestedInsertsCount === 0) {
+    toast.info("Selected packs have no words to import");
+  } else {
+    toast.info("All words from selected packs are already in this template");
+  }
+}
+
 export default function ImportVocabPackDialog({
   open,
   onOpenChange,
   templateId,
 }: ImportVocabPackDialogProps) {
   const queryClient = useQueryClient();
-  const packs = useQuery({
-    ...orpc.vocabPack.list.queryOptions(),
-    enabled: open,
-  });
-  const importToTemplate = useMutation(orpc.vocabPack.importToTemplate.mutationOptions());
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [pending, setPending] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [selectedPacks, setSelectedPacks] = useState<VocabPackListItem[]>([]);
 
-  useEffect(() => {
-    if (!open) {
-      setSelectedIds(new Set());
-    }
-  }, [open]);
+  function togglePack(pack: VocabPackListItem) {
+    setSelectedPacks((current) =>
+      current.some(({ id }) => id === pack.id)
+        ? current.filter(({ id }) => id !== pack.id)
+        : [...current, pack],
+    );
+  }
 
-  function toggleSelection(packId: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(packId)) {
-        next.delete(packId);
-      } else {
-        next.add(packId);
+  function handleImport() {
+    startTransition(async () => {
+      try {
+        const result = await client.vocabPack.importToTemplate({
+          templateId,
+          vocabPackIds: selectedPacks.map((pack) => pack.id),
+        });
+        void queryClient.invalidateQueries({ queryKey: orpc.template.key() });
+        showImportedToast(result, selectedPacks.length);
+        onOpenChange(false);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to import vocab pack");
       }
-      return next;
     });
   }
 
-  async function handleImport() {
-    if (selectedIds.size === 0) return;
-
-    const vocabPackIds = [...selectedIds];
-
-    setPending(true);
-    try {
-      const result = await importToTemplate.mutateAsync({ templateId, vocabPackIds });
-
-      if (result.added > 0) {
-        void queryClient.invalidateQueries(
-          orpc.template.getWords.queryOptions({ input: { templateId } }),
-        );
-        void queryClient.invalidateQueries(orpc.template.listForCurrentUser.queryOptions());
-      }
-
-      const addedLabel = result.added === 1 ? "1 word" : `${result.added} words`;
-      if (result.added > 0) {
-        toast.success(`Imported ${addedLabel} from vocab pack${selectedIds.size === 1 ? "" : "s"}`);
-      } else if (result.requestedInsertsCount === 0) {
-        toast.info("Selected packs have no words to import");
-      } else {
-        toast.info("All words from selected packs are already in this template");
-      }
-
-      onOpenChange(false);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to import vocab pack";
-      toast.error(message);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  const packList = packs.data ?? [];
-  const selectedCount = selectedIds.size;
-  const selectedWordCount = packList
-    .filter((pack) => selectedIds.has(pack.id))
-    .reduce((sum, pack) => sum + pack.wordCount, 0);
+  const selectedCount = selectedPacks.length;
+  const selectedWordCount = selectedPacks.reduce((sum, pack) => sum + pack.wordCount, 0);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) setSelectedPacks([]);
+      }}
+    >
       <DialogContent
         className="flex max-h-[min(85vh,700px)] w-full max-w-[min(640px,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(640px,calc(100%-2rem))]"
         showCloseButton={!pending}
@@ -164,24 +180,15 @@ export default function ImportVocabPackDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-          {packs.isLoading ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">Loading vocab packs…</p>
-          ) : packList.length > 0 ? (
-            <div className="rounded-lg border border-border bg-card">
-              {packList.map((pack) => (
-                <SelectableVocabPackRow
-                  key={pack.id}
-                  pack={pack}
-                  selected={selectedIds.has(pack.id)}
-                  onToggle={() => toggleSelection(pack.id)}
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="py-12 text-center text-sm text-muted-foreground">
-              No vocab packs are available yet.
-            </p>
-          )}
+          <QueryBoundary
+            fallback={
+              <p className="py-12 text-center text-sm text-muted-foreground">
+                Loading vocab packs…
+              </p>
+            }
+          >
+            <VocabPackList selectedPacks={selectedPacks} onToggle={togglePack} />
+          </QueryBoundary>
         </div>
 
         <DialogFooter className="shrink-0 border-t px-6 py-4">
@@ -198,7 +205,7 @@ export default function ImportVocabPackDialog({
             type="button"
             disabled={pending || selectedCount === 0}
             aria-busy={pending}
-            onClick={() => void handleImport()}
+            onClick={handleImport}
           >
             {pending
               ? "Importing…"

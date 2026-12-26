@@ -8,12 +8,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@handeck/ui/components/dialog";
-import { orpc } from "@/utils/orpc";
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { client, orpc } from "@/utils/orpc";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTransition } from "react";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
 
 type DeleteTemplateDialogProps = {
   open: boolean;
@@ -30,23 +29,19 @@ export default function DeleteTemplateDialog({
 }: DeleteTemplateDialogProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const removeTemplate = useMutation(orpc.template.remove.mutationOptions());
-  const [pending, setPending] = useState(false);
+  const [pending, startTransition] = useTransition();
 
-  async function handleDelete() {
-    setPending(true);
-    try {
-      await removeTemplate.mutateAsync({ templateId });
-      onOpenChange(false);
-      toast.success("Template deleted");
-      await navigate({ to: "/templates", replace: true });
-      void queryClient.invalidateQueries(orpc.template.listForCurrentUser.queryOptions());
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to delete template";
-      toast.error(message);
-    } finally {
-      setPending(false);
-    }
+  function handleDelete() {
+    startTransition(async () => {
+      try {
+        await client.template.remove({ templateId });
+        toast.success("Template deleted");
+        await navigate({ to: "/templates", replace: true });
+        void queryClient.invalidateQueries({ queryKey: orpc.template.key() });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to delete template");
+      }
+    });
   }
 
   return (
@@ -67,7 +62,7 @@ export default function DeleteTemplateDialog({
             variant="destructive"
             disabled={pending}
             aria-busy={pending}
-            onClick={() => void handleDelete()}
+            onClick={handleDelete}
           >
             {pending ? "Deleting…" : "Delete"}
           </Button>

@@ -1,33 +1,33 @@
-import { useDebounce } from "@/hooks/use-debounce";
-import { DICTIONARY_SEARCH_DEBOUNCE_MS, DICTIONARY_SEARCH_LIMIT } from "@/lib/dictionary-search";
-import { orpc } from "@/utils/orpc";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { DICTIONARY_SEARCH_DEBOUNCE_MS } from "@/lib/dictionary-search";
+import { useDeferredValue, useRef, useState } from "react";
 
+/**
+ * `search` is the input's text. `searchQuery` follows it once the user pauses and the new results
+ * have loaded, so the previous results stay on screen until then. `isStale` is true in between.
+ */
 export function useDictionarySearch() {
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounce(search, DICTIONARY_SEARCH_DEBOUNCE_MS);
-  const searchQuery = debouncedSearch.trim();
-  const { data: entries, isFetching } = useQuery(
-    orpc.word.search.queryOptions({
-      input: { query: searchQuery, limit: DICTIONARY_SEARCH_LIMIT },
-      enabled: searchQuery.length > 0,
-    }),
-  );
-  const isSearching = searchQuery.length > 0 && isFetching;
-  const hasEntries = entries != null && entries.length > 0;
+  const [search, setSearchText] = useState("");
+  const [query, setQuery] = useState("");
+  const searchQuery = useDeferredValue(query);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  function clearSearch() {
-    setSearch("");
+  function setSearch(value: string) {
+    setSearchText(value);
+    clearTimeout(debounceTimer.current);
+
+    const nextQuery = value.trim();
+    if (nextQuery) {
+      debounceTimer.current = setTimeout(() => setQuery(nextQuery), DICTIONARY_SEARCH_DEBOUNCE_MS);
+    } else {
+      setQuery("");
+    }
   }
 
   return {
     search,
     setSearch,
-    clearSearch,
+    clearSearch: () => setSearch(""),
     searchQuery,
-    entries,
-    isSearching,
-    hasEntries,
+    isStale: search.trim() !== searchQuery,
   };
 }

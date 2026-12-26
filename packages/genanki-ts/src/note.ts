@@ -1,6 +1,6 @@
 import { Card } from "./card";
 import { type SqliteBinding } from "./db";
-import { Model } from "./model";
+import type { Model } from "./model";
 import { ModelType, type NoteValueResolver, type ValidationContext } from "./types";
 import { guidFor, warnOrThrow } from "./util";
 

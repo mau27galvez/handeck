@@ -8,8 +8,8 @@
   },
   "scripts": {
     "example": "bun run examples/generate-example.ts",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "test": "bun --bun vitest run",
+    "typecheck": "effect-tsgo tsrs --noEmit --skipLibCheck"
   },
   "dependencies": {
     "fflate": "^0.8.2",

@@ -20,6 +20,9 @@ export default defineConfig({
     // these, which it copies to the output's `node_modules` because they fail when bundled.
     nitro({
       preset: "vercel",
+      // Nitro would write "bun1.x", which Vercel runs as Bun 1.3.14. That version has no `node:sqlite`.
+      // Keep in sync with `bunVersion` in `vercel.json`.
+      vercel: { functions: { runtime: "bun1.4.x" } },
       traceDeps: ["react", "tslib"],
     }),
     viteReact(),

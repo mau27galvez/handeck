@@ -19,6 +19,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
+    "plugins": [{ "name": "@effect/language-service" }],
     "paths": {
       "@/*": ["./src/*"],
       "@handeck/ui/*": ["../../packages/ui/src/*"]

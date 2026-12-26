@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import { Cause, Effect, Exit, Layer, ManagedRuntime, Option } from "effect";
+import type { Effect } from "effect";
+import { Cause, Exit, Layer, ManagedRuntime, Option } from "effect";
 
 import { DeckGenerationRepo } from "../modules/deck-generation/deck-generation-repo";
 import { DeckRepo } from "../modules/decks/deck-repo";

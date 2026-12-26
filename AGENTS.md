@@ -21,6 +21,8 @@ This repo uses **Bun**. Always prefer Bun commands:
 - Run scripts: `bun run <script>` (e.g. `bun run dev`, `bun run check`)
 - Run a package binary: `bunx <command>` instead of `npx`
 
+The deployed server also runs on Bun. Vercel supports up to Bun 1.4, so do not use APIs that are new in 1.5 in server code. `bunVersion` in `apps/web/vercel.json` and `runtime` in `apps/web/vite.config.ts` must name the same version. Bun 1.3 cannot build decks, because it has no `node:sqlite`.
+
 Do **not** use `npm install`, `npm run`, or `npx` unless a third-party tool explicitly requires it and there is no Bun equivalent.
 
 ## TypeScript: avoid explicit return types
@@ -65,10 +67,10 @@ Better Auth keeps the Promise `db`, because its Drizzle adapter needs it.
 
 ## Format code after every change
 
-After editing files, **always format** before finishing:
+After editing files, **always format and lint** before finishing. `lint` also fixes what it can:
 
 ```bash
-bun run fmt
+bun run fmt && bun run lint
 ```
 
 To verify formatting, lint, types, and tests together:
@@ -77,4 +79,4 @@ To verify formatting, lint, types, and tests together:
 bun run check
 ```
 
-Formatting is handled by **oxfmt**; linting by **oxlint**. Run format on every change set you touch, not only at the end of a large task.
+`bun fmt` formats and `bun lint` lints, both built into Bun. They read `.oxfmtrc.json` and `.oxlintrc.json`. `effect-tsgo tsrs` checks types and reports Effect mistakes, such as an Effect that nothing runs. Run format on every change set you touch, not only at the end of a large task.

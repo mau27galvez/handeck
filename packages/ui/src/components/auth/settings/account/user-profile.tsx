@@ -137,9 +137,7 @@ export function UserProfile({ className }: UserProfileProps) {
 
               // Re-mount when the session value loads so the field's
               // uncontrolled `defaultValue` reflects the latest data.
-              const key = `${field.name}:${
-                value instanceof Date ? value.toISOString() : String(value ?? "")
-              }`;
+              const key = `${field.name}:${JSON.stringify(value ?? "")}`;
 
               return (
                 <AdditionalField

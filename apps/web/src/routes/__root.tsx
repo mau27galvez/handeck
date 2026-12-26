@@ -47,9 +47,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 
   component: RootDocument,
   beforeLoad: async ({ context }) => {
-    const session = await context.queryClient.fetchQuery(
-      context.orpc.auth.getSession.queryOptions(),
-    );
+    const session = await context.queryClient.query(context.orpc.auth.getSession.queryOptions());
     return {
       isAuthenticated: !!session?.user,
     };

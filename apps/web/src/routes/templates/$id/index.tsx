@@ -20,8 +20,12 @@ export const Route = createFileRoute("/templates/$id/")({
     let template;
     try {
       [template] = await Promise.all([
-        context.queryClient.ensureQueryData(context.orpc.template.getById.queryOptions({ input })),
-        context.queryClient.ensureQueryData(context.orpc.template.getWords.queryOptions({ input })),
+        context.queryClient.query(
+          context.orpc.template.getById.queryOptions({ input, staleTime: "static" }),
+        ),
+        context.queryClient.query(
+          context.orpc.template.getWords.queryOptions({ input, staleTime: "static" }),
+        ),
       ]);
     } catch (error) {
       if (error instanceof ORPCError && ["BAD_REQUEST", "NOT_FOUND"].includes(error.code)) {

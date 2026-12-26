@@ -9,7 +9,7 @@
 - **PostgreSQL + Drizzle** - Database schema and client in `packages/db`
 - **oRPC** - API procedures for app calls and external integrations
 - **Authentication** - Better Auth
-- **Oxlint** - Oxlint + Oxfmt (linting & formatting)
+- **Bun** - Runtime, package manager, linter and formatter
 - **Turborepo** - Optimized monorepo build system
 
 ## Getting Started
@@ -67,7 +67,7 @@ If you want to add app-specific blocks instead of shared primitives, run the sha
 ## Git Hooks and Formatting
 
 - Check types, formatting and lint: `bun run check`
-- Format files: `bun run format`
+- Format files: `bun run fmt`
 
 ## Project Structure
 

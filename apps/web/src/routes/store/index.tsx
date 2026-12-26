@@ -54,7 +54,9 @@ const kuaiFormatter = new Intl.NumberFormat("en-US");
 export const Route = createFileRoute("/store/")({
   beforeLoad: requireAuth,
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(context.orpc.billing.getKuaiAccount.queryOptions());
+    await context.queryClient.query(
+      context.orpc.billing.getKuaiAccount.queryOptions({ staleTime: "static" }),
+    );
   },
   component: Store,
 });

@@ -7,7 +7,7 @@ import { zipSync } from "fflate";
 import { APKG_COL } from "./apkg-col";
 import { APKG_SCHEMA } from "./apkg-schema";
 import { type PackageDatabase, openPackageDatabase } from "./db";
-import { Deck } from "./deck";
+import type { Deck } from "./deck";
 import { type ValidationContext, type WritePackageOptions } from "./types";
 
 export type PackageOptions = {

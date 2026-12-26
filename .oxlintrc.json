@@ -1,15 +1,24 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "react"],
-  "ignorePatterns": ["apps/web/src/routeTree.gen.ts", ".agents"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "react"],
   "categories": {
     "correctness": "error"
   },
+  "env": {
+    "builtin": true,
+    "browser": true,
+    "node": true
+  },
+  "ignorePatterns": ["apps/web/src/routeTree.gen.ts", "**/.*"],
   "rules": {
+    "typescript/no-deprecated": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "prefer": "type-imports",
+        "fixStyle": "separate-type-imports"
+      }
+    ],
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error"
-  },
-  "env": {
-    "builtin": true
   }
 }
